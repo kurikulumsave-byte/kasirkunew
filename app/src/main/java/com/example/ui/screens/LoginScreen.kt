@@ -3,7 +3,6 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,11 +10,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -26,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -66,27 +61,17 @@ fun LoginScreen(
     var cashierToken by remember { mutableStateOf("") }
 
     var showRegisterDialog by remember { mutableStateOf(false) }
-    var showServerConfigDialog by remember { mutableStateOf(false) }
-    var showInlineServerPanel by remember { mutableStateOf(false) }
     var pendingVerifyEmail by remember { mutableStateOf<String?>(null) }
     var loginBannerMessage by remember { mutableStateOf<String?>(null) }
     var loginBannerIsError by remember { mutableStateOf(false) }
 
-    val savedBaseUrl by viewModel.apiBaseUrl.collectAsStateWithLifecycle()
-    val savedClientKey by viewModel.apiClientKey.collectAsStateWithLifecycle()
-    var inlineServerUrl by remember(savedBaseUrl) { mutableStateOf(savedBaseUrl) }
-    var inlineClientKey by remember(savedClientKey) { mutableStateOf(savedClientKey) }
-
     LaunchedEffect(viewModel) {
         viewModel.events.collect { msg ->
-            if (!showRegisterDialog && !showServerConfigDialog && pendingVerifyEmail == null) {
+            if (!showRegisterDialog && pendingVerifyEmail == null) {
                 val lower = msg.lowercase()
                 loginBannerIsError = "gagal" in lower || "salah" in lower || "tidak valid" in lower ||
                     "wajib" in lower || "error" in lower || "ditolak" in lower ||
                     "belum diverifikasi" in lower || "404" in lower || "html" in lower
-                if ("x-client-key" in lower || "client key" in lower || "404" in lower || "html" in lower) {
-                    showInlineServerPanel = true
-                }
                 loginBannerMessage = msg
             }
         }
@@ -317,17 +302,6 @@ fun LoginScreen(
                             }
                         }
 
-                        // Inline Pengaturan Server & Client Key inside Login Form
-                        ServerClientKeyPanel(
-                            viewModel = viewModel,
-                            serverUrl = inlineServerUrl,
-                            onServerUrlChange = { inlineServerUrl = it },
-                            clientKey = inlineClientKey,
-                            onClientKeyChange = { inlineClientKey = it },
-                            expanded = showInlineServerPanel,
-                            onExpandedChange = { showInlineServerPanel = it },
-                            tagPrefix = "login"
-                        )
                     }
                 }
 
@@ -353,28 +327,6 @@ fun LoginScreen(
                     ) {
                         Text("Daftar", style = MaterialTheme.typography.bodyMedium, color = PrimaryBlue, fontWeight = FontWeight.Bold)
                     }
-                }
-
-                TextButton(
-                    onClick = { showServerConfigDialog = true },
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 48.dp)
-                        .testTag("login_server_config_button"),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = SlateTextSecondary
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Pengaturan Server & Client Key",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = SlateTextSecondary,
-                        fontWeight = FontWeight.Medium
-                    )
                 }
             }
         }
@@ -402,302 +354,6 @@ fun LoginScreen(
             }
         )
     }
-
-    if (showServerConfigDialog) {
-        LoginServerConfigDialog(
-            viewModel = viewModel,
-            initialBaseUrl = savedBaseUrl,
-            initialClientKey = savedClientKey,
-            onDismiss = { showServerConfigDialog = false },
-            onSave = { url, key ->
-                viewModel.saveHostingServerSettings(url, key) {
-                    showServerConfigDialog = false
-                    loginBannerIsError = false
-                    loginBannerMessage = "Pengaturan Server & Client Key disimpan."
-                }
-            }
-        )
-    }
-}
-
-@Composable
-private fun ServerClientKeyPanel(
-    viewModel: KasirViewModel,
-    serverUrl: String,
-    onServerUrlChange: (String) -> Unit,
-    clientKey: String,
-    onClientKeyChange: (String) -> Unit,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    tagPrefix: String
-) {
-    var isTesting by remember { mutableStateOf(false) }
-    var testMessage by remember { mutableStateOf<String?>(null) }
-    var testIsError by remember { mutableStateOf(false) }
-
-    Surface(
-        color = SlateBackground,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, SlateBorder),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp)
-                    .clickable { onExpandedChange(!expanded) }
-                    .testTag("${tagPrefix}_server_config_toggle"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = null,
-                        tint = PrimaryBlue,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Pengaturan Server & Client Key",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = SlateTextPrimary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Icon(
-                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (expanded) "Tutup pengaturan server" else "Buka pengaturan server",
-                    tint = SlateTextSecondary
-                )
-            }
-            if (expanded) {
-                Spacer(Modifier.height(6.dp))
-                OutlinedTextField(
-                    value = serverUrl,
-                    onValueChange = {
-                        onServerUrlChange(it)
-                        testMessage = null
-                    },
-                    label = { Text("URL Server Hosting") },
-                    placeholder = { Text("https://mahika.mitraweb.it/kasirku") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("${tagPrefix}_server_url_input")
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = clientKey,
-                    onValueChange = {
-                        onClientKeyChange(it)
-                        testMessage = null
-                    },
-                    label = { Text("X-Client-Key (Opsional)") },
-                    placeholder = { Text("Samakan dengan api_client_key di api/config.php") },
-                    supportingText = {
-                        Text("Disimpan permanen di perangkat & dikirim di header X-Client-Key.")
-                    },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("${tagPrefix}_client_key_input")
-                )
-                if (!testMessage.isNullOrBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    Surface(
-                        color = if (testIsError) DangerRedContainer else SuccessGreenContainer,
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(
-                            1.dp,
-                            if (testIsError) DangerRed.copy(alpha = 0.5f) else SuccessGreen.copy(alpha = 0.5f)
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("${tagPrefix}_server_test_result")
-                    ) {
-                        Text(
-                            text = testMessage.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (testIsError) OnDangerRedContainer else OnSuccessGreenContainer,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(8.dp)
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            if (isTesting) return@OutlinedButton
-                            isTesting = true
-                            testMessage = null
-                            viewModel.testServerConnectionInline(
-                                serverUrl = serverUrl,
-                                clientKey = clientKey,
-                                onSuccess = { latency, normalized ->
-                                    isTesting = false
-                                    onServerUrlChange(normalized)
-                                    testIsError = false
-                                    testMessage = "Terhubung ke $normalized (${latency}ms) • X-Client-Key valid."
-                                },
-                                onError = { err ->
-                                    isTesting = false
-                                    testIsError = true
-                                    testMessage = err
-                                }
-                            )
-                        },
-                        enabled = !isTesting,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("${tagPrefix}_test_connection_button"),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        if (isTesting) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(6.dp))
-                        }
-                        Text(if (isTesting) "Menguji..." else "Tes Koneksi")
-                    }
-                    Button(
-                        onClick = {
-                            viewModel.saveHostingServerSettings(serverUrl, clientKey) {
-                                testIsError = false
-                                testMessage = "Pengaturan URL Server & X-Client-Key tersimpan permanen."
-                            }
-                        },
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("${tagPrefix}_save_server_config_button"),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
-                    ) {
-                        Text("Simpan")
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LoginServerConfigDialog(
-    viewModel: KasirViewModel,
-    initialBaseUrl: String,
-    initialClientKey: String,
-    onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit
-) {
-    var serverUrl by remember(initialBaseUrl) { mutableStateOf(initialBaseUrl) }
-    var clientKey by remember(initialClientKey) { mutableStateOf(initialClientKey) }
-    var isTesting by remember { mutableStateOf(false) }
-    var testMessage by remember { mutableStateOf<String?>(null) }
-    var testIsError by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Pengaturan Server & Client Key") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Samakan nilai X-Client-Key dengan 'api_client_key' di api/config.php hosting (kosongkan jika server tidak memakai client key).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = SlateTextSecondary
-                )
-                OutlinedTextField(
-                    value = serverUrl,
-                    onValueChange = {
-                        serverUrl = it
-                        testMessage = null
-                    },
-                    label = { Text("URL Server Hosting") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("dialog_server_url_input")
-                )
-                OutlinedTextField(
-                    value = clientKey,
-                    onValueChange = {
-                        clientKey = it
-                        testMessage = null
-                    },
-                    label = { Text("X-Client-Key (Opsional)") },
-                    placeholder = { Text("Kosongkan jika bebas") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("dialog_client_key_input")
-                )
-                if (!testMessage.isNullOrBlank()) {
-                    Surface(
-                        color = if (testIsError) DangerRedContainer else SuccessGreenContainer,
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(
-                            1.dp,
-                            if (testIsError) DangerRed.copy(alpha = 0.5f) else SuccessGreen.copy(alpha = 0.5f)
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = testMessage.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (testIsError) OnDangerRedContainer else OnSuccessGreenContainer,
-                            modifier = Modifier.padding(8.dp)
-                        )
-                    }
-                }
-                OutlinedButton(
-                    onClick = {
-                        if (isTesting) return@OutlinedButton
-                        isTesting = true
-                        testMessage = null
-                        viewModel.testServerConnectionInline(
-                            serverUrl = serverUrl,
-                            clientKey = clientKey,
-                            onSuccess = { latency, normalized ->
-                                isTesting = false
-                                serverUrl = normalized
-                                testIsError = false
-                                testMessage = "Terhubung ke $normalized (${latency}ms) • X-Client-Key valid."
-                            },
-                            onError = { err ->
-                                isTesting = false
-                                testIsError = true
-                                testMessage = err
-                            }
-                        )
-                    },
-                    enabled = !isTesting,
-                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("dialog_test_connection_button")
-                ) {
-                    Text(if (isTesting) "Menguji Koneksi..." else "Tes Koneksi")
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(serverUrl, clientKey) },
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("login_server_config_save_button"),
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
-            ) {
-                Text("Simpan")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-            ) {
-                Text("Batal")
-            }
-        }
-    )
 }
 
 @Composable
@@ -817,9 +473,6 @@ private fun AdminRegistrationDialog(
     onDismiss: () -> Unit,
     onRegistered: (UserAccount) -> Unit
 ) {
-    val savedBaseUrl by viewModel.apiBaseUrl.collectAsStateWithLifecycle()
-    val savedClientKey by viewModel.apiClientKey.collectAsStateWithLifecycle()
-
     var email by remember { mutableStateOf("") }
     var storeName by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
@@ -828,9 +481,6 @@ private fun AdminRegistrationDialog(
     var otpCode by remember { mutableStateOf("") }
     var codeSent by remember { mutableStateOf(false) }
     var resendSeconds by remember { mutableIntStateOf(0) }
-    var serverUrl by remember(savedBaseUrl) { mutableStateOf(savedBaseUrl) }
-    var clientKey by remember(savedClientKey) { mutableStateOf(savedClientKey) }
-    var showServerConfig by remember { mutableStateOf(false) }
     var dialogBannerMessage by remember { mutableStateOf<String?>(null) }
     var dialogBannerIsError by remember { mutableStateOf(false) }
 
@@ -848,9 +498,6 @@ private fun AdminRegistrationDialog(
                 "minimal" in lower || "salah" in lower || "tidak ada koneksi" in lower ||
                 "sudah terdaftar" in lower || "kedaluwarsa" in lower || "error" in lower ||
                 "404" in lower || "html" in lower
-            if ("x-client-key" in lower || "client key" in lower || "404" in lower || "html" in lower) {
-                showServerConfig = true
-            }
             dialogBannerMessage = msg
         }
     }
@@ -951,17 +598,6 @@ private fun AdminRegistrationDialog(
                         modifier = Modifier.fillMaxWidth().testTag("reg_password")
                     )
 
-                    ServerClientKeyPanel(
-                        viewModel = viewModel,
-                        serverUrl = serverUrl,
-                        onServerUrlChange = { serverUrl = it },
-                        clientKey = clientKey,
-                        onClientKeyChange = { clientKey = it },
-                        expanded = showServerConfig,
-                        onExpandedChange = { showServerConfig = it },
-                        tagPrefix = "reg"
-                    )
-
                     Button(
                         onClick = {
                             dialogBannerMessage = null
@@ -970,8 +606,6 @@ private fun AdminRegistrationDialog(
                                 storeName = storeName,
                                 phone = phone,
                                 password = password,
-                                serverUrl = serverUrl,
-                                clientKey = clientKey,
                                 onOtpSent = { _, msg ->
                                     codeSent = true
                                     otpCode = ""
@@ -983,9 +617,6 @@ private fun AdminRegistrationDialog(
                                 onError = { err ->
                                     dialogBannerIsError = true
                                     dialogBannerMessage = err
-                                    if ("x-client-key" in err.lowercase() || "client key" in err.lowercase() || "404" in err.lowercase()) {
-                                        showServerConfig = true
-                                    }
                                 }
                             )
                         },
@@ -1026,8 +657,6 @@ private fun AdminRegistrationDialog(
                                 viewModel.resendEmailRegistrationOtp(
                                     email = email,
                                     phone = phone,
-                                    serverUrl = serverUrl,
-                                    clientKey = clientKey,
                                     onSent = { msg ->
                                         resendSeconds = 60
                                         dialogBannerIsError = false
@@ -1036,9 +665,6 @@ private fun AdminRegistrationDialog(
                                     onError = { err ->
                                         dialogBannerIsError = true
                                         dialogBannerMessage = err
-                                        if ("x-client-key" in err.lowercase() || "client key" in err.lowercase()) {
-                                            showServerConfig = true
-                                        }
                                     }
                                 )
                             },
@@ -1077,15 +703,10 @@ private fun AdminRegistrationDialog(
                             storeName = storeName,
                             phone = phone,
                             password = password,
-                            serverUrl = serverUrl,
-                            clientKey = clientKey,
                             onSuccess = onRegistered,
                             onError = { err ->
                                 dialogBannerIsError = true
                                 dialogBannerMessage = err
-                                if ("x-client-key" in err.lowercase() || "client key" in err.lowercase()) {
-                                    showServerConfig = true
-                                }
                             }
                         )
                     },
