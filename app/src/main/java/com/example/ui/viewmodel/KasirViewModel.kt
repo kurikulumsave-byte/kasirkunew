@@ -232,9 +232,8 @@ class KasirViewModel(application: Application) : AndroidViewModel(application) {
     val savedOwnerProfile: StateFlow<Pair<String, String>> = sessionPrefs.savedOwnerProfileFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, "" to "")
 
-    val savedStoreProfileBackup: StateFlow<StoreProfileBackup> = flow {
-        emit(sessionPrefs.getSavedStoreProfileBackup())
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, StoreProfileBackup())
+    val savedStoreProfileBackup: StateFlow<StoreProfileBackup> = sessionPrefs.savedStoreProfileBackupFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, StoreProfileBackup())
 
     val quickAccessMenuIds: StateFlow<List<String>> = sessionPrefs.quickAccessMenusFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, DashboardQuickMenu.DEFAULT_IDS)
@@ -2295,7 +2294,7 @@ class KasirViewModel(application: Application) : AndroidViewModel(application) {
                 hargaJual = hargaJual,
                 stok = stok,
                 satuan = satuan.ifBlank { "pcs" }.trim(),
-                fotoUrl = fotoUrl,
+                fotoUrl = fotoUrl.trim(),
                 expiredDate = expiredDate.trim()
             )
             val res = repository.upsertProduct(product)
@@ -2711,9 +2710,13 @@ class KasirViewModel(application: Application) : AndroidViewModel(application) {
 
             currentList.forEach { item ->
                 val d = item.draft
-                val resolvedPhotoUrl = if (item.localImageUri.isNotBlank()) {
-                    val parsedUri = Uri.parse(item.localImageUri)
-                    repository.uploadProductImage(parsedUri, "ai_prd").getOrDefault(item.localImageUri)
+                val sourceImageUri = when {
+                    item.localImageUri.isNotBlank() -> Uri.parse(item.localImageUri)
+                    item.bitmap != null -> Uri.fromFile(aiProductGenerator.saveBitmapToLocalImages(item.bitmap, "ai_prd"))
+                    else -> null
+                }
+                val resolvedPhotoUrl = if (sourceImageUri != null) {
+                    repository.uploadProductImage(sourceImageUri, "ai_prd").getOrDefault(sourceImageUri.toString())
                 } else ""
 
                 val isUnlimited = d.stok < 0
@@ -3021,11 +3024,12 @@ class KasirViewModel(application: Application) : AndroidViewModel(application) {
             emitMessage("Nomor HP / WhatsApp karyawan wajib diisi dalam format 08... atau 628... (10-14 digit).")
             return
         }
+        val cleanUsername = username.trim()
         val duplicateUsername = users.value.any {
-            it.username.equals(username.trim(), ignoreCase = true) && it.id != existingId
+            it.username.trim().equals(cleanUsername, ignoreCase = true) && it.id != existingId
         }
         if (duplicateUsername) {
-            emitMessage("Username '$username' sudah digunakan.")
+            emitMessage("Username '$cleanUsername' sudah dipakai oleh akun lain. Silakan buat username lain.")
             return
         }
         val duplicatePhone = users.value.any {
@@ -3037,6 +3041,10 @@ class KasirViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch {
+            if (repository.isUsernameUsedByOtherAccount(cleanUsername, excludeUserId = existingId)) {
+                emitMessage("Username '$cleanUsername' sudah dipakai oleh akun lain. Silakan buat username lain.")
+                return@launch
+            }
             if (repository.isPhoneUsedByOtherAccount(norm628, excludeUserId = existingId)) {
                 emitMessage("Nomor HP sudah terdaftar pada akun lain.")
                 return@launch
@@ -3234,7 +3242,7 @@ class KasirViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             val res = repository.registerAccountOnServer(
-                name = cleanStore,
+                name = "",
                 storeName = cleanStore,
                 email = cleanEmail,
                 phone = normPhone628,
@@ -3384,7 +3392,9 @@ class KasirViewModel(application: Application) : AndroidViewModel(application) {
         password: String,
         onSuccess: (UserAccount) -> Unit
     ) {
+        val sanitizedOwnerNama = sanitizeDefaultOwnerName(authRes.user.nama)
         val registeredUser = authRes.user.copy(
+            nama = sanitizedOwnerNama,
             noTelepon = authRes.user.noTelepon.ifBlank { normPhone628 },
             password = password.ifBlank { authRes.user.password }
         )
@@ -3397,7 +3407,8 @@ class KasirViewModel(application: Application) : AndroidViewModel(application) {
             updatedStore.namaWarung,
             updatedStore.alamat,
             updatedStore.noTelepon,
-            updatedStore.catatanStruk
+            updatedStore.catatanStruk,
+            updatedStore.logoUrl
         )
         sessionPrefs.saveOwnerProfileBackup(registeredUser.nama, registeredUser.fotoUrl)
         val coinPhone08 = normPhone08.ifBlank { PhoneNormalizer.normalize08OrNull(registeredUser.noTelepon).orEmpty() }
@@ -3528,7 +3539,7 @@ class KasirViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             val res = repository.registerAccountOnServer(
-                name = cleanStore,
+                name = "",
                 storeName = cleanStore,
                 email = cleanEmail,
                 phone = normPhone628,
@@ -3586,7 +3597,7 @@ class KasirViewModel(application: Application) : AndroidViewModel(application) {
             _isBusy.value = true
             _busyMessage.value = "Memperbarui profil Owner..."
             val res = repository.upsertUser(owner.copy(nama = cleanName, fotoUrl = fotoUrl))
-            sessionPrefs.saveOwnerProfileBackup(cleanName, fotoUrl)
+            sessionPrefs.saveOwnerProfileBackup(cleanName, fotoUrl, clearIfBlank = true)
             _isBusy.value = false
             res.onSuccess {
                 emitMessage("Profil Owner berhasil diperbarui!")
@@ -3852,7 +3863,8 @@ class KasirViewModel(application: Application) : AndroidViewModel(application) {
                 updatedStore.namaWarung,
                 updatedStore.alamat,
                 updatedStore.noTelepon,
-                updatedStore.catatanStruk
+                updatedStore.catatanStruk,
+                updatedStore.logoUrl
             )
             sessionPrefs.saveCoinWaPhone(phone08)
             val cloudRegistered = sessionPrefs.isCloudRegistered(phone08)

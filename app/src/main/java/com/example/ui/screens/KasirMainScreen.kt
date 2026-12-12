@@ -598,7 +598,9 @@ fun KasirMainScreen(
 
     if (!profileSetupCompleted && currentUser?.isOwner == true) {
         ProfileCompletionPopupDialog(
-            initialOwnerName = savedOwnerProfile.first.ifBlank { currentUser?.nama.orEmpty() },
+            initialOwnerName = savedOwnerProfile.first.ifBlank {
+                com.example.domain.model.sanitizeDefaultOwnerName(currentUser?.nama.orEmpty())
+            },
             initialStoreSettings = storeSettings,
             onSave = { ownerName, storeName, address, phone, receiptNote ->
                 viewModel.completeOwnerAndStoreProfilePopup(

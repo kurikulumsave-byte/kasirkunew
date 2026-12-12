@@ -140,7 +140,16 @@ data class SplitOrderMeta(
     val taxLabel: String = "Pajak"
 )
 
-const val RECEIPT_PROMO_FOOTER = "cread by aplikasi Kasir KU"
+const val RECEIPT_PROMO_FOOTER = "create by aplikasi Kasir KU"
+
+fun sanitizeDefaultOwnerName(rawName: String): String {
+    val trimmed = rawName.trim()
+    return if (
+        trimmed.equals("Owner", ignoreCase = true) ||
+        trimmed.equals("Owner Demo", ignoreCase = true) ||
+        trimmed.equals("Admin", ignoreCase = true)
+    ) "" else trimmed
+}
 val QUICK_CASH_NOMINALS = listOf(5_000L, 10_000L, 20_000L, 50_000L, 100_000L)
 
 fun addQuickCashNominal(currentText: String, nominal: Long): String {

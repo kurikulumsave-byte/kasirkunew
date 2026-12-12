@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -18,8 +19,10 @@ import android.graphics.Typeface
 import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.content.ContextCompat
+import com.example.R
 import com.example.domain.model.Product
 import com.example.domain.model.RECEIPT_PROMO_FOOTER
 import com.example.domain.model.StoreSettings
@@ -27,6 +30,8 @@ import com.example.domain.model.TransactionRecord
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.UUID
 
 data class PrinterDeviceInfo(
@@ -145,7 +150,7 @@ object EscPosPrinterManager {
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val payload = if (settings.printerModul.equals("v2", ignoreCase = true)) {
-                buildRasterEscPosV2(transaction, settings)
+                buildRasterEscPosV2(transaction, settings, context)
             } else {
                 buildTextEscPosV1(transaction, settings)
             }
@@ -619,8 +624,81 @@ object EscPosPrinterManager {
         return out.toByteArray()
     }
 
-    internal fun buildRasterEscPosV2(transaction: TransactionRecord, settings: StoreSettings): ByteArray {
+    private fun loadReceiptLogoBitmap(context: Context, rawLogoUrl: String): Bitmap? {
+        val trimmed = rawLogoUrl.trim()
+        val decoded: Bitmap? = runCatching {
+            when {
+                trimmed.startsWith("http://", ignoreCase = true) ||
+                    trimmed.startsWith("https://", ignoreCase = true) -> {
+                    val conn = (URL(trimmed).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 5_000
+                        readTimeout = 7_000
+                        instanceFollowRedirects = true
+                    }
+                    try {
+                        conn.inputStream.use { stream -> BitmapFactory.decodeStream(stream) }
+                    } finally {
+                        conn.disconnect()
+                    }
+                }
+                trimmed.startsWith("content://", ignoreCase = true) -> {
+                    context.contentResolver.openInputStream(Uri.parse(trimmed))?.use { stream ->
+                        BitmapFactory.decodeStream(stream)
+                    }
+                }
+                trimmed.startsWith("file://", ignoreCase = true) -> {
+                    val path = Uri.parse(trimmed).path ?: return@runCatching null
+                    BitmapFactory.decodeFile(path)
+                }
+                trimmed.startsWith("/") -> {
+                    BitmapFactory.decodeFile(trimmed)
+                }
+                trimmed.isNotBlank() -> {
+                    context.contentResolver.openInputStream(Uri.parse(trimmed))?.use { stream ->
+                        BitmapFactory.decodeStream(stream)
+                    }
+                }
+                else -> null
+            }
+        }.getOrNull()
+
+        return decoded ?: runCatching {
+            val drawable = ContextCompat.getDrawable(context, R.drawable.logo_kasir_ku)
+            if (drawable != null) {
+                val w = drawable.intrinsicWidth.takeIf { it > 0 } ?: 120
+                val h = drawable.intrinsicHeight.takeIf { it > 0 } ?: 120
+                Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { bmp ->
+                    val c = Canvas(bmp)
+                    drawable.setBounds(0, 0, c.width, c.height)
+                    drawable.draw(c)
+                }
+            } else {
+                BitmapFactory.decodeResource(context.resources, R.drawable.logo_kasir_ku)
+            }
+        }.getOrNull()
+    }
+
+    private fun scaleLogoBitmap(source: Bitmap, maxBoxPx: Int): Bitmap {
+        val maxSide = maxOf(source.width, source.height).coerceAtLeast(1)
+        val scale = maxBoxPx.toFloat() / maxSide.toFloat()
+        val w = (source.width * scale).toInt().coerceAtLeast(1)
+        val h = (source.height * scale).toInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(source, w, h, true)
+    }
+
+    internal fun buildRasterEscPosV2(
+        transaction: TransactionRecord,
+        settings: StoreSettings,
+        context: Context? = null
+    ): ByteArray {
         val widthPx = if (settings.kertasUkuran == "80mm") 576 else 384
+        val logoBitmap = if (settings.tampilLogo && context != null) {
+            loadReceiptLogoBitmap(context, settings.logoUrl)
+        } else {
+            null
+        }
+        val logoTargetSize = if (widthPx >= 576) 96 else 76
+        val logoBlockHeight = if (logoBitmap != null) logoTargetSize + 24 else 0
         val items = transaction.parseItems()
         val splits = transaction.parseSplitPayments()
         val splitMeta = transaction.parseSplitOrderMeta()
@@ -648,6 +726,7 @@ object EscPosPrinterManager {
         // Hitung kebutuhan tinggi kanvas secara dinamis agar tidak pernah terpotong
         val maxHeightPx = (
             300 +
+                logoBlockHeight +
                 (if (hasAlamat) 32 else 0) +
                 (if (hasTelp) 30 else 0) +
                 (if (customer.isNotBlank()) 30 else 0) +
@@ -702,6 +781,14 @@ object EscPosPrinterManager {
         val cx = widthPx / 2f
         val maxTextChars = if (widthPx >= 576) 44 else 30
         var y = 36f
+        if (logoBitmap != null) {
+            val scaledLogo = scaleLogoBitmap(logoBitmap, logoTargetSize)
+            val logoLeft = (widthPx - scaledLogo.width) / 2f
+            canvas.drawBitmap(scaledLogo, logoLeft, 18f, null)
+            y = 18f + scaledLogo.height + 28f
+            if (scaledLogo !== logoBitmap) scaledLogo.recycle()
+            logoBitmap.recycle()
+        }
         canvas.drawText(settings.namaWarung.ifBlank { "KASIR KU" }.take(maxTextChars), cx, y, titlePaint)
         y += 28f
         if (hasAlamat) {

@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -73,6 +74,13 @@ import com.example.domain.model.Product
 import com.example.domain.model.ProductExpiryState
 import com.example.domain.model.computeExpiryDaysRemaining
 import com.example.domain.model.resolveProductExpiryState
+import com.example.ui.components.EconomicEmptyRow
+import com.example.ui.components.EconomicHeaderCell
+import com.example.ui.components.EconomicNumericCell
+import com.example.ui.components.EconomicTableCard
+import com.example.ui.components.EconomicTableDataRow
+import com.example.ui.components.EconomicTableFooterRow
+import com.example.ui.components.EconomicTableHeaderRow
 import com.example.ui.components.ProductThumbnail
 import com.example.ui.components.ReportExcelActionBar
 import com.example.ui.theme.DangerRed
@@ -572,62 +580,57 @@ fun ProdukTerjualReportView(viewModel: KasirViewModel) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (skuRows.isEmpty()) {
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = PureWhite),
-                        border = BorderStroke(1.dp, SlateBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Belum ada produk terjual pada periode ini.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = SlateTextMuted,
-                            modifier = Modifier.padding(20.dp)
-                        )
+            item {
+                val totalMargin = if (totalRevenue > 0L) (totalProfit * 100.0) / totalRevenue else 0.0
+                EconomicTableCard(
+                    title = "Tabel Penjualan Produk (${skuRows.size} SKU)",
+                    subtitle = "Analisis Omzet, HPP, Laba Kotor & Margin per Produk",
+                    scrollableHorizontally = true,
+                    minScrollTableWidth = 660.dp
+                ) {
+                    EconomicTableHeaderRow {
+                        EconomicHeaderCell("Nama Produk", Modifier.weight(0.28f))
+                        EconomicHeaderCell("Qty", Modifier.weight(0.11f), TextAlign.End)
+                        EconomicHeaderCell("Trx", Modifier.weight(0.08f), TextAlign.End)
+                        EconomicHeaderCell("Omzet (Rp)", Modifier.weight(0.16f), TextAlign.End)
+                        EconomicHeaderCell("HPP (Rp)", Modifier.weight(0.14f), TextAlign.End)
+                        EconomicHeaderCell("Laba (Rp)", Modifier.weight(0.14f), TextAlign.End)
+                        EconomicHeaderCell("Margin", Modifier.weight(0.09f), TextAlign.End)
                     }
-                }
-            } else {
-                items(skuRows, key = { it.key }) { row ->
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = PureWhite),
-                        border = BorderStroke(1.dp, SlateBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(row.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                    Text(
-                                        text = "${row.qty} ${row.unit} terjual • ${row.transactionCount} transaksi",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = SlateTextSecondary
-                                    )
-                                }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(Formatters.rupiah(row.revenue), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = PrimaryBlue)
-                                    Text(
-                                        text = "Margin ${String.format(Locale.US, "%.1f", row.marginPct)}%",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (row.grossProfit >= 0L) SuccessGreen else DangerRed
-                                    )
-                                }
-                            }
-                            HorizontalDivider(color = SlateBorder.copy(alpha = 0.6f))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("HPP: ${Formatters.rupiah(row.estimatedCogs)}", style = MaterialTheme.typography.labelSmall, color = SlateTextMuted)
+                    if (skuRows.isEmpty()) {
+                        EconomicEmptyRow("Belum ada produk terjual pada periode ini.")
+                    } else {
+                        skuRows.forEachIndexed { idx, row ->
+                            EconomicTableDataRow(index = idx) {
                                 Text(
-                                    text = "Laba Kotor: ${Formatters.rupiah(row.grossProfit)}",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = row.name,
+                                    style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (row.grossProfit >= 0L) SuccessGreen else DangerRed
+                                    color = SlateTextPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(0.28f)
+                                )
+                                EconomicNumericCell("${Formatters.number(row.qty.toLong())} ${row.unit}", Modifier.weight(0.11f))
+                                EconomicNumericCell("${row.transactionCount}", Modifier.weight(0.08f), SlateTextSecondary)
+                                EconomicNumericCell(Formatters.number(row.revenue), Modifier.weight(0.16f), PrimaryBlue, FontWeight.SemiBold)
+                                EconomicNumericCell(Formatters.number(row.estimatedCogs), Modifier.weight(0.14f), SlateTextSecondary)
+                                EconomicNumericCell(Formatters.number(row.grossProfit), Modifier.weight(0.14f), if (row.grossProfit >= 0L) SuccessGreen else DangerRed, FontWeight.Bold)
+                                EconomicNumericCell(
+                                    text = "${String.format(Locale.US, "%.1f", row.marginPct)}%",
+                                    color = if (row.grossProfit >= 0L) SuccessGreen else DangerRed,
+                                    modifier = Modifier.weight(0.09f)
                                 )
                             }
+                        }
+                        EconomicTableFooterRow {
+                            Text("TOTAL", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = PrimaryBlue, modifier = Modifier.weight(0.28f))
+                            EconomicNumericCell(Formatters.number(totalUnits.toLong()), Modifier.weight(0.11f), PrimaryBlue, FontWeight.Bold)
+                            EconomicNumericCell("-", Modifier.weight(0.08f), SlateTextMuted)
+                            EconomicNumericCell(Formatters.number(totalRevenue), Modifier.weight(0.16f), PrimaryBlue, FontWeight.Bold)
+                            EconomicNumericCell(Formatters.number(totalCogs), Modifier.weight(0.14f), SlateTextPrimary, FontWeight.Bold)
+                            EconomicNumericCell(Formatters.number(totalProfit), Modifier.weight(0.14f), if (totalProfit >= 0L) SuccessGreen else DangerRed, FontWeight.Bold)
+                            EconomicNumericCell("${String.format(Locale.US, "%.1f", totalMargin)}%", Modifier.weight(0.09f), SuccessGreen, FontWeight.Bold)
                         }
                     }
                 }
@@ -783,71 +786,83 @@ fun RiwayatStokReportView(viewModel: KasirViewModel) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (combinedLogs.isEmpty()) {
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = PureWhite),
-                        border = BorderStroke(1.dp, SlateBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Belum ada riwayat perubahan stok yang tercatat.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = SlateTextMuted,
-                            modifier = Modifier.padding(20.dp)
-                        )
+            item {
+                val netQtyDelta = remember(combinedLogs) { combinedLogs.sumOf { it.qtyDelta } }
+                EconomicTableCard(
+                    title = "Buku Mutasi Stok (${combinedLogs.size} Aktivitas)",
+                    subtitle = "Pencatatan kronologis stok masuk, keluar, penjualan & opname",
+                    scrollableHorizontally = true,
+                    minScrollTableWidth = 640.dp
+                ) {
+                    EconomicTableHeaderRow {
+                        EconomicHeaderCell("Tanggal", Modifier.weight(0.18f))
+                        EconomicHeaderCell("Produk & Keterangan", Modifier.weight(0.32f))
+                        EconomicHeaderCell("Jenis", Modifier.weight(0.13f))
+                        EconomicHeaderCell("Mutasi", Modifier.weight(0.11f), TextAlign.End)
+                        EconomicHeaderCell("Stok", Modifier.weight(0.13f), TextAlign.End)
+                        EconomicHeaderCell("Petugas", Modifier.weight(0.13f))
                     }
-                }
-            } else {
-                items(combinedLogs, key = { it.uniqueKey }) { row ->
-                    val isPositive = row.qtyDelta > 0
-                    val badgeColor = when {
-                        row.jenis == "OPNAME" -> WarningAmber
-                        isPositive -> SuccessGreen
-                        else -> DangerRed
-                    }
-                    val badgeBg = when {
-                        row.jenis == "OPNAME" -> WarningAmberContainer
-                        isPositive -> SuccessGreenContainer
-                        else -> DangerRedContainer
-                    }
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = PureWhite),
-                        border = BorderStroke(1.dp, SlateBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Surface(color = badgeBg, shape = RoundedCornerShape(6.dp)) {
-                                    Text(
-                                        text = row.jenis,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = badgeColor,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                    )
+                    if (combinedLogs.isEmpty()) {
+                        EconomicEmptyRow("Belum ada riwayat perubahan stok yang tercatat.")
+                    } else {
+                        combinedLogs.forEachIndexed { idx, row ->
+                            val isPositive = row.qtyDelta > 0
+                            val badgeColor = when {
+                                row.jenis == "OPNAME" -> WarningAmber
+                                isPositive -> SuccessGreen
+                                else -> DangerRed
+                            }
+                            EconomicTableDataRow(index = idx) {
+                                Text(
+                                    text = "${row.tanggal}\n${row.waktu}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = SlateTextSecondary,
+                                    maxLines = 2,
+                                    modifier = Modifier.weight(0.18f)
+                                )
+                                Column(modifier = Modifier.weight(0.32f)) {
+                                    Text(row.productName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (row.note.isNotBlank()) {
+                                        Text(row.note, style = MaterialTheme.typography.labelSmall, color = SlateTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                 }
                                 Text(
-                                    text = "${if (isPositive) "+" else ""}${row.qtyDelta} unit",
-                                    style = MaterialTheme.typography.titleSmall,
+                                    text = row.jenis,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isPositive) SuccessGreen else DangerRed
+                                    color = badgeColor,
+                                    modifier = Modifier.weight(0.13f)
+                                )
+                                EconomicNumericCell(
+                                    text = "${if (isPositive) "+" else ""}${row.qtyDelta}",
+                                    color = if (isPositive) SuccessGreen else DangerRed,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(0.11f)
+                                )
+                                EconomicNumericCell(
+                                    text = "${row.stockBefore}->${row.stockAfter}",
+                                    color = SlateTextSecondary,
+                                    modifier = Modifier.weight(0.13f)
+                                )
+                                Text(
+                                    text = row.petugas.ifBlank { "-" },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = SlateTextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(0.13f)
                                 )
                             }
-                            Text(row.productName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Text(
-                                text = "Stok: ${row.stockBefore} -> ${row.stockAfter} • ${row.tanggal} ${row.waktu} • Petugas: ${row.petugas.ifBlank { "-" }}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = SlateTextSecondary
+                        }
+                        EconomicTableFooterRow {
+                            Text("NET MUTASI", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = PrimaryBlue, modifier = Modifier.weight(0.63f))
+                            EconomicNumericCell(
+                                text = "${if (netQtyDelta > 0) "+" else ""}$netQtyDelta",
+                                color = if (netQtyDelta >= 0) SuccessGreen else DangerRed,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(0.11f)
                             )
-                            if (row.note.isNotBlank()) {
-                                Text(row.note, style = MaterialTheme.typography.labelSmall, color = SlateTextMuted)
-                            }
+                            Text("${combinedLogs.size} log", style = MaterialTheme.typography.labelSmall, color = SlateTextSecondary, textAlign = TextAlign.End, modifier = Modifier.weight(0.26f))
                         }
                     }
                 }
@@ -998,92 +1013,94 @@ fun MasaBerlakuProdukView(viewModel: KasirViewModel) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (filtered.isEmpty()) {
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = PureWhite),
-                        border = BorderStroke(1.dp, SlateBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Tidak ada produk pada filter '$filterTab'.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = SlateTextMuted,
-                            modifier = Modifier.padding(20.dp)
-                        )
+            item {
+                val filteredModalTotal = remember(filtered) {
+                    filtered.sumOf { (p, _, _) ->
+                        val qty = if (p.isUnlimitedStock) 0 else p.stok.coerceAtLeast(0)
+                        p.hargaBeli * qty
                     }
                 }
-            } else {
-                items(filtered, key = { it.first.id }) { (p, days, st) ->
-                    val (badgeLabel, badgeFg, badgeBg) = when (st) {
-                        ProductExpiryState.EXPIRED -> Triple("Kedaluwarsa (${kotlin.math.abs(days ?: 0)} hr lalu)", DangerRed, DangerRedContainer)
-                        ProductExpiryState.NEAR_EXPIRY -> Triple(if ((days ?: 0) == 0) "Exp Hari Ini!" else "Exp $days hr lagi", DangerRed, DangerRedContainer)
-                        ProductExpiryState.WARNING -> Triple("Exp $days hr lagi", WarningAmber, WarningAmberContainer)
-                        ProductExpiryState.SAFE -> Triple("Aman ($days hr lagi)", SuccessGreen, SuccessGreenContainer)
-                        ProductExpiryState.NONE -> Triple("Belum Diatur", SlateTextMuted, SlateSurfaceVariant)
+                EconomicTableCard(
+                    title = "Tabel Masa Berlaku Produk ($filterTab)",
+                    subtitle = "${filtered.size} SKU • Nilai Modal Filter: ${Formatters.rupiah(filteredModalTotal)}",
+                    scrollableHorizontally = true,
+                    minScrollTableWidth = 650.dp
+                ) {
+                    EconomicTableHeaderRow {
+                        EconomicHeaderCell("Produk", Modifier.weight(0.28f))
+                        EconomicHeaderCell("Stok", Modifier.weight(0.11f), TextAlign.End)
+                        EconomicHeaderCell("Tgl Exp", Modifier.weight(0.15f))
+                        EconomicHeaderCell("Status", Modifier.weight(0.16f))
+                        EconomicHeaderCell("Modal (Rp)", Modifier.weight(0.15f), TextAlign.End)
+                        EconomicHeaderCell("Aksi", Modifier.weight(0.15f), TextAlign.End)
                     }
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = PureWhite),
-                        border = BorderStroke(1.dp, SlateBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            ProductThumbnail(fotoUrl = p.fotoUrl, name = p.namaProduk, modifier = Modifier.size(48.dp))
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(p.namaProduk, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                Text(
-                                    text = "Stok: ${p.displayStock()} • Tgl Exp: ${p.expiredDate.ifBlank { "-" }}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = SlateTextSecondary
-                                )
-                                Surface(color = badgeBg, shape = RoundedCornerShape(6.dp)) {
-                                    Text(
-                                        text = badgeLabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = badgeFg,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
+                    if (filtered.isEmpty()) {
+                        EconomicEmptyRow("Tidak ada produk pada filter '$filterTab'.")
+                    } else {
+                        filtered.forEachIndexed { idx, (p, days, st) ->
+                            val (badgeLabel, badgeFg, _) = when (st) {
+                                ProductExpiryState.EXPIRED -> Triple("Exp (${kotlin.math.abs(days ?: 0)}h lalu)", DangerRed, DangerRedContainer)
+                                ProductExpiryState.NEAR_EXPIRY -> Triple(if ((days ?: 0) == 0) "Exp Hari Ini" else "$days hr lagi", DangerRed, DangerRedContainer)
+                                ProductExpiryState.WARNING -> Triple("$days hr lagi", WarningAmber, WarningAmberContainer)
+                                ProductExpiryState.SAFE -> Triple("Aman ($days hr)", SuccessGreen, SuccessGreenContainer)
+                                ProductExpiryState.NONE -> Triple("Belum Diatur", SlateTextMuted, SlateSurfaceVariant)
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedButton(
-                                    onClick = { editingProductExpiry = p },
-                                    shape = RoundedCornerShape(10.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                    modifier = Modifier.height(40.dp)
+                            val modalValue = if (p.isUnlimitedStock) 0L else p.hargaBeli * p.stok.coerceAtLeast(0)
+                            EconomicTableDataRow(index = idx) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(0.28f)
                                 ) {
-                                    Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(14.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Atur", style = MaterialTheme.typography.labelSmall)
+                                    ProductThumbnail(fotoUrl = p.fotoUrl, name = p.namaProduk, modifier = Modifier.size(32.dp))
+                                    Text(p.namaProduk, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
-                                if (p.expiredDate.isNotBlank()) {
-                                    IconButton(
-                                        onClick = {
-                                            viewModel.saveProduct(
-                                                existingId = p.id,
-                                                kodeBarcode = p.kodeBarcode,
-                                                namaProduk = p.namaProduk,
-                                                kategori = p.kategori,
-                                                hargaBeli = p.hargaBeli,
-                                                hargaJual = p.hargaJual,
-                                                stok = p.stok,
-                                                satuan = p.satuan,
-                                                fotoUrl = p.fotoUrl,
-                                                expiredDate = "",
-                                                onDone = {}
-                                            )
-                                        }
+                                EconomicNumericCell(p.displayStock(), Modifier.weight(0.11f), SlateTextSecondary)
+                                Text(p.expiredDate.ifBlank { "-" }, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(0.15f))
+                                Text(badgeLabel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = badgeFg, modifier = Modifier.weight(0.16f))
+                                EconomicNumericCell(Formatters.number(modalValue), Modifier.weight(0.15f), SlateTextPrimary)
+                                Row(
+                                    modifier = Modifier.weight(0.15f),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { editingProductExpiry = p },
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.height(34.dp)
                                     ) {
-                                        Icon(Icons.Default.Clear, contentDescription = "Hapus tanggal exp", tint = SlateTextMuted, modifier = Modifier.size(18.dp))
+                                        Text("Atur", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    if (p.expiredDate.isNotBlank()) {
+                                        IconButton(
+                                            onClick = {
+                                                viewModel.saveProduct(
+                                                    existingId = p.id,
+                                                    kodeBarcode = p.kodeBarcode,
+                                                    namaProduk = p.namaProduk,
+                                                    kategori = p.kategori,
+                                                    hargaBeli = p.hargaBeli,
+                                                    hargaJual = p.hargaJual,
+                                                    stok = p.stok,
+                                                    satuan = p.satuan,
+                                                    fotoUrl = p.fotoUrl,
+                                                    expiredDate = "",
+                                                    onDone = {}
+                                                )
+                                            },
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(Icons.Default.Clear, contentDescription = "Hapus tanggal exp", tint = SlateTextMuted, modifier = Modifier.size(16.dp))
+                                        }
                                     }
                                 }
                             }
+                        }
+                        EconomicTableFooterRow {
+                            Text("TOTAL MODAL FILTER", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = PrimaryBlue, modifier = Modifier.weight(0.70f))
+                            EconomicNumericCell(Formatters.number(filteredModalTotal), Modifier.weight(0.15f), PrimaryBlue, FontWeight.Bold)
+                            Text("${filtered.size} SKU", style = MaterialTheme.typography.labelSmall, color = SlateTextSecondary, textAlign = TextAlign.End, modifier = Modifier.weight(0.15f))
                         }
                     }
                 }

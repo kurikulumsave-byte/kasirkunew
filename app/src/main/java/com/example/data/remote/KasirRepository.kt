@@ -363,6 +363,13 @@ class KasirRepository(
         dao.upsertUser(UserEntity.fromDomain(mergedUser, pendingSync = false))
         authRes.storeSettings?.let { remoteStore ->
             dao.upsertStoreSettings(StoreSettingsEntity.fromDomain(remoteStore, pendingSync = false))
+            sessionPrefs.saveStoreProfileBackup(
+                remoteStore.namaWarung,
+                remoteStore.alamat,
+                remoteStore.noTelepon,
+                remoteStore.catatanStruk,
+                remoteStore.logoUrl
+            )
         }
         if (syncUsers && authRes.token.isNotBlank()) {
             runCatching {
@@ -419,7 +426,7 @@ class KasirRepository(
                     alamat = storeBackup.alamat,
                     noTelepon = storeBackup.noTelepon,
                     catatanStruk = storeBackup.catatanStruk.ifBlank { "Terima kasih telah berbelanja!" },
-                    logoUrl = "",
+                    logoUrl = storeBackup.logoUrl,
                     printerModul = "v1",
                     printerTipe = "Bluetooth",
                     kertasUkuran = "58mm",
@@ -670,8 +677,23 @@ class KasirRepository(
         false
     }
 
+    suspend fun isUsernameUsedByOtherAccount(
+        username: String,
+        excludeUserId: String? = null
+    ): Boolean = withContext(Dispatchers.IO) {
+        val clean = username.trim()
+        if (clean.isBlank()) return@withContext false
+        dao.getUsersOnce().any { u ->
+            u.id != excludeUserId && u.username.trim().equals(clean, ignoreCase = true)
+        }
+    }
+
     suspend fun upsertUser(user: UserAccount): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
+            val cleanUsername = user.username.trim()
+            if (cleanUsername.isNotBlank() && isUsernameUsedByOtherAccount(cleanUsername, excludeUserId = user.id)) {
+                throw IllegalStateException("Username '$cleanUsername' sudah dipakai oleh akun lain. Silakan buat username lain.")
+            }
             val norm628 = if (user.noTelepon.isNotBlank()) {
                 PhoneNormalizer.normalize628(user.noTelepon).also {
                     if (it.isBlank()) {
@@ -684,7 +706,7 @@ class KasirRepository(
             } else {
                 ""
             }
-            val cleanUser = user.copy(noTelepon = norm628)
+            val cleanUser = user.copy(username = cleanUsername, noTelepon = norm628)
             val isCloud = isCloudSyncEnabled()
             if (cleanUser.isOwner) {
                 sessionPrefs.saveOwnerProfileBackup(cleanUser.nama, cleanUser.fotoUrl)
@@ -1254,7 +1276,8 @@ class KasirRepository(
                 settings.namaWarung,
                 settings.alamat,
                 settings.noTelepon,
-                settings.catatanStruk
+                settings.catatanStruk,
+                settings.logoUrl
             )
             dao.upsertStoreSettings(StoreSettingsEntity.fromDomain(settings, pendingSync = isCloud))
             sessionPrefs.savePrinterDevice(settings.printerAddress, settings.printerName)
@@ -1897,7 +1920,13 @@ class KasirRepository(
                 sessionPrefs.saveOwnerProfileBackup(owner.nama, owner.fotoUrl)
             }
             dao.getStoreSettingsOnce()?.let { st ->
-                sessionPrefs.saveStoreProfileBackup(st.namaWarung, st.alamat, st.noTelepon, st.catatanStruk)
+                sessionPrefs.saveStoreProfileBackup(
+                    st.namaWarung,
+                    st.alamat,
+                    st.noTelepon,
+                    st.catatanStruk,
+                    st.logoUrl
+                )
             }
             clearAllLocalTables()
             clearAllPendingDeletionFlags()

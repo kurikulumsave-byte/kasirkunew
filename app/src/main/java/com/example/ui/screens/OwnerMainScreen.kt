@@ -580,7 +580,9 @@ fun OwnerMainScreen(
 
     if (!profileSetupCompleted && currentUser != null) {
         ProfileCompletionPopupDialog(
-            initialOwnerName = currentUser?.nama.orEmpty().ifBlank { savedOwnerProfile.first },
+            initialOwnerName = savedOwnerProfile.first.ifBlank {
+                com.example.domain.model.sanitizeDefaultOwnerName(currentUser?.nama.orEmpty())
+            },
             initialStoreSettings = storeSettings,
             onSave = { ownerName, storeName, address, phone, receiptNote ->
                 viewModel.completeOwnerAndStoreProfilePopup(

@@ -126,10 +126,12 @@ fun SettingsScreen(
     var pendingCropTarget by remember { mutableStateOf("") } // "owner" or "logo"
     val storeSettings by viewModel.storeSettings.collectAsStateWithLifecycle()
 
-    // Owner Profile State (never forces "Owner" default)
+    // Owner Profile State (default blank "" if never explicitly set)
     var ownerName by remember(currentUser, savedOwnerProfile) {
         mutableStateOf(
-            currentUser?.nama.orEmpty().ifBlank { savedOwnerProfile.first }
+            savedOwnerProfile.first.ifBlank {
+                com.example.domain.model.sanitizeDefaultOwnerName(currentUser?.nama.orEmpty())
+            }
         )
     }
     var ownerPhotoUrl by remember(currentUser, savedOwnerProfile) {

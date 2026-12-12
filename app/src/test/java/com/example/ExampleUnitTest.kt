@@ -374,7 +374,7 @@ class ExampleUnitTest {
         )
         assertEquals(SplitPaymentMode.SINGLE, defaultInput.paymentMode)
         assertEquals(listOf(5_000L, 10_000L, 20_000L, 50_000L, 100_000L), QUICK_CASH_NOMINALS)
-        assertEquals("cread by aplikasi Kasir KU", RECEIPT_PROMO_FOOTER)
+        assertEquals("create by aplikasi Kasir KU", RECEIPT_PROMO_FOOTER)
     }
 
     @Test
@@ -781,6 +781,37 @@ class ExampleUnitTest {
         assertTrue(csv.contains("\"JUDUL LAPORAN\",\"Laporan Arus Kas\""))
         assertTrue(csv.contains("\"Total Bersih/Saldo\""))
         assertTrue(csv.contains("\"TOTAL / RINGKASAN AKHIR\""))
+    }
+
+    @Test
+    fun sanitizeDefaultOwnerNameClearsPlaceholdersAndPreservesRealNames() {
+        assertEquals("", com.example.domain.model.sanitizeDefaultOwnerName(""))
+        assertEquals("", com.example.domain.model.sanitizeDefaultOwnerName("Owner"))
+        assertEquals("", com.example.domain.model.sanitizeDefaultOwnerName("Owner Demo"))
+        assertEquals("", com.example.domain.model.sanitizeDefaultOwnerName("Admin"))
+        assertEquals("Budi Santoso", com.example.domain.model.sanitizeDefaultOwnerName("  Budi Santoso  "))
+    }
+
+    @Test
+    fun computeSummaryAccuratelyCalculatesTodayBalanceForDashboard() {
+        val today = com.example.util.Formatters.todayDate()
+        val todayTrx = listOf(
+            TransactionRecord("TRX-1", today, "09:00", "Kasir", "Bayar Langsung", "Tunai", 50_000L, 50_000L, 0L, "Selesai"),
+            TransactionRecord("TRX-2", today, "10:00", "Kasir", "Bayar Langsung", "Non-Tunai", 30_000L, 30_000L, 0L, "Lunas"),
+            TransactionRecord("TRX-3", today, "11:00", "Kasir", "Bayar Langsung", "Tunai", 20_000L, 20_000L, 0L, "Batal")
+        )
+        val todayCash = listOf(
+            CashFlowRecord("KAS-1", today, "08:00", "Masuk", "Tunai", 100_000L, "Modal", "Owner"),
+            CashFlowRecord("KAS-2", today, "12:00", "Keluar", "Tunai", 15_000L, "Es batu", "Kasir")
+        )
+        val summary = com.example.ui.viewmodel.KasirViewModel.computeSummary(todayTrx, todayCash)
+        assertEquals(80_000L, summary.totalPenjualan)
+        assertEquals(50_000L, summary.penjualanTunai)
+        assertEquals(30_000L, summary.penjualanNonTunai)
+        assertEquals(100_000L, summary.kasMasuk)
+        assertEquals(15_000L, summary.kasKeluar)
+        assertEquals(165_000L, summary.saldo)
+        assertEquals(2, summary.jumlahTransaksi)
     }
 }
 

@@ -64,12 +64,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.model.Customer
 import com.example.domain.model.LoyaltyCalculator
 import com.example.domain.model.TransactionRecord
+import com.example.ui.components.EconomicEmptyRow
+import com.example.ui.components.EconomicHeaderCell
+import com.example.ui.components.EconomicNumericCell
+import com.example.ui.components.EconomicTableCard
+import com.example.ui.components.EconomicTableDataRow
+import com.example.ui.components.EconomicTableFooterRow
+import com.example.ui.components.EconomicTableHeaderRow
 import com.example.ui.components.ReceiptPreviewDialog
 import com.example.ui.components.ReportExcelActionBar
 import com.example.ui.theme.DangerRed
@@ -728,142 +736,91 @@ fun CustomerTransactionsReportContent(viewModel: KasirViewModel) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (grouped.isEmpty()) {
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = PureWhite),
-                        border = BorderStroke(1.dp, SlateBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Belum ada riwayat transaksi pelanggan yang sesuai filter.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = SlateTextMuted,
-                            modifier = Modifier.padding(20.dp)
-                        )
+            item {
+                val totalTrxAll = remember(grouped) { grouped.sumOf { it.transactions.size } }
+                EconomicTableCard(
+                    title = "Tabel Transaksi Pelanggan (${grouped.size} Profil)",
+                    subtitle = "Ketuk baris pelanggan untuk rincian transaksi (Rp)",
+                    scrollableHorizontally = true,
+                    minScrollTableWidth = 600.dp
+                ) {
+                    EconomicTableHeaderRow {
+                        EconomicHeaderCell("Pelanggan", Modifier.weight(0.32f))
+                        EconomicHeaderCell("Trx", Modifier.weight(0.10f), TextAlign.End)
+                        EconomicHeaderCell("Rata-rata (Rp)", Modifier.weight(0.19f), TextAlign.End)
+                        EconomicHeaderCell("Total Belanja (Rp)", Modifier.weight(0.21f), TextAlign.End)
+                        EconomicHeaderCell("Piutang (Rp)", Modifier.weight(0.18f), TextAlign.End)
                     }
-                }
-            } else {
-                items(grouped, key = { it.key }) { grp ->
-                    val isExpanded = expandedGroupKey == grp.key
-                    val avgSpend = if (grp.transactions.isNotEmpty()) grp.totalBelanja / grp.transactions.size else 0L
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = PureWhite),
-                        border = BorderStroke(1.dp, if (isExpanded) PrimaryBlue else SlateBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .clickable { expandedGroupKey = if (isExpanded) null else grp.key }
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                    if (grouped.isEmpty()) {
+                        EconomicEmptyRow("Belum ada riwayat transaksi pelanggan yang sesuai filter.")
+                    } else {
+                        grouped.forEachIndexed { idx, grp ->
+                            val isExpanded = expandedGroupKey == grp.key
+                            val avgSpend = if (grp.transactions.isNotEmpty()) grp.totalBelanja / grp.transactions.size else 0L
+                            EconomicTableDataRow(
+                                index = idx,
+                                onClick = { expandedGroupKey = if (isExpanded) null else grp.key }
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(grp.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = SlateTextPrimary)
+                                Column(modifier = Modifier.weight(0.32f)) {
+                                    Text(grp.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = SlateTextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     if (grp.phone.isNotBlank()) {
-                                        Text(grp.phone, style = MaterialTheme.typography.bodySmall, color = SlateTextSecondary)
+                                        Text(grp.phone, style = MaterialTheme.typography.labelSmall, color = SlateTextSecondary)
                                     }
-                                    Text(
-                                        text = "${grp.transactions.size} Trx • Rata-rata ${Formatters.rupiah(avgSpend)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = SlateTextMuted
-                                    )
                                 }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(
-                                        text = Formatters.rupiah(grp.totalBelanja),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = SuccessGreen
-                                    )
-                                    if (grp.totalHutang > 0L) {
-                                        Surface(color = DangerRedContainer, shape = RoundedCornerShape(6.dp)) {
-                                            Text(
-                                                text = "Sisa ${Formatters.rupiah(grp.totalHutang)}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = DangerRed,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                    Icon(
-                                        imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                        contentDescription = if (isExpanded) "Tutup rincian" else "Buka rincian",
-                                        tint = SlateTextSecondary
-                                    )
-                                }
+                                EconomicNumericCell("${grp.transactions.size}", Modifier.weight(0.10f))
+                                EconomicNumericCell(Formatters.number(avgSpend), Modifier.weight(0.19f), SlateTextSecondary)
+                                EconomicNumericCell(Formatters.number(grp.totalBelanja), Modifier.weight(0.21f), SuccessGreen, FontWeight.Bold)
+                                EconomicNumericCell(
+                                    text = Formatters.number(grp.totalHutang),
+                                    color = if (grp.totalHutang > 0L) DangerRed else SlateTextMuted,
+                                    fontWeight = if (grp.totalHutang > 0L) FontWeight.Bold else FontWeight.Normal,
+                                    modifier = Modifier.weight(0.18f)
+                                )
                             }
-
                             AnimatedVisibility(visible = isExpanded) {
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    HorizontalDivider(color = SlateBorder)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(PrimaryBlueContainer.copy(alpha = 0.2f))
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
                                     grp.transactions.forEach { trx ->
                                         val isDone = trx.status.equals("Selesai", true) || trx.status.equals("Lunas", true)
-                                        Surface(
-                                            color = SlateBackground,
-                                            shape = RoundedCornerShape(10.dp),
-                                            border = BorderStroke(1.dp, SlateBorder),
+                                        Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clickable { selectedReceipt = trx }
+                                                .padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Row(
-                                                modifier = Modifier.padding(10.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                                    Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(18.dp))
-                                                    Spacer(Modifier.width(8.dp))
-                                                    Column {
-                                                        Text(
-                                                            text = "${trx.idTransaksi.takeLast(8)} • ${trx.tanggal} ${trx.waktu}",
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                        Text(
-                                                            text = "${trx.metodePesanan} • ${trx.metodeBayar}",
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = SlateTextSecondary
-                                                        )
-                                                        val note = trx.parseCustomerNote()
-                                                        if (note.isNotBlank()) {
-                                                            Text(
-                                                                text = "Ket: $note",
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = PrimaryBlue,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                                Column(horizontalAlignment = Alignment.End) {
-                                                    Text(
-                                                        text = Formatters.rupiah(trx.totalHarga),
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = if (isDone) SuccessGreen else DangerRed
-                                                    )
-                                                    Text(
-                                                        text = if (isDone) "Lunas" else trx.status,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = if (isDone) SuccessGreen else DangerRed
-                                                    )
-                                                }
-                                            }
+                                            Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(14.dp))
+                                            Text(
+                                                text = "#${trx.idTransaksi.takeLast(6)} • ${trx.tanggal} • ${trx.metodeBayar}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = SlateTextPrimary,
+                                                modifier = Modifier.weight(1f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            EconomicNumericCell(
+                                                text = "${Formatters.number(trx.totalHarga)} (${if (isDone) "Lunas" else trx.status})",
+                                                color = if (isDone) SuccessGreen else DangerRed,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
                                         }
+                                        HorizontalDivider(thickness = 0.5.dp, color = SlateBorder)
                                     }
                                 }
                             }
+                        }
+                        EconomicTableFooterRow {
+                            Text("TOTAL", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = PrimaryBlue, modifier = Modifier.weight(0.32f))
+                            EconomicNumericCell("$totalTrxAll", Modifier.weight(0.10f), PrimaryBlue, FontWeight.Bold)
+                            EconomicNumericCell("-", Modifier.weight(0.19f), SlateTextMuted)
+                            EconomicNumericCell(Formatters.number(totalOmzetPelanggan), Modifier.weight(0.21f), SuccessGreen, FontWeight.Bold)
+                            EconomicNumericCell(Formatters.number(totalPiutangPelanggan), Modifier.weight(0.18f), if (totalPiutangPelanggan > 0L) DangerRed else SlateTextMuted, FontWeight.Bold)
                         }
                     }
                 }

@@ -411,7 +411,9 @@ object PrivateApiClient {
             ?: dataObj
         val user = UserAccount(
             id = userObj.optString("id").ifBlank { "USR-ADMIN" },
-            nama = userObj.optString("nama").ifBlank { userObj.optString("name", "Admin") },
+            nama = com.example.domain.model.sanitizeDefaultOwnerName(
+                userObj.optString("nama").ifBlank { userObj.optString("name", "") }
+            ),
             username = userObj.optString("username").ifBlank { fallbackEmail },
             password = userObj.optString("password", ""),
             role = userObj.optString("role", "Admin"),
@@ -435,6 +437,7 @@ object PrivateApiClient {
                 kertasUkuran = s.optString("kertas_ukuran", "58mm"),
                 tampilAlamat = s.optBoolean("tampil_alamat", true),
                 tampilTelp = s.optBoolean("tampil_telp", true),
+                tampilLogo = s.optBoolean("tampil_logo", true),
                 serviceFeeEnabled = s.optBoolean("service_fee_enabled", false),
                 serviceFeeName = s.optString("service_fee_name", "Biaya Layanan"),
                 serviceFeeType = s.optString("service_fee_type", "NOMINAL"),

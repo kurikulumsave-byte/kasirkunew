@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.Delete
@@ -108,7 +109,9 @@ import com.example.ui.theme.SlateBorder
 import com.example.ui.theme.SlateTextMuted
 import com.example.ui.theme.SlateTextPrimary
 import com.example.ui.theme.SlateTextSecondary
+import com.example.ui.theme.OnSuccessGreenContainer
 import com.example.ui.theme.SuccessGreen
+import com.example.ui.theme.SuccessGreenContainer
 import com.example.ui.theme.WarningAmber
 import com.example.ui.theme.WarningAmberContainer
 import com.example.ui.viewmodel.KasirViewModel
@@ -799,6 +802,13 @@ private fun ManualProductDialog(
         viewModel.clearManualAiPhotoState()
     }
 
+    LaunchedEffect(aiPhotoState) {
+        val state = aiPhotoState
+        if (state is ManualAiPhotoState.Success && state.imageUrl.isNotBlank()) {
+            fotoUrl = state.imageUrl
+        }
+    }
+
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -960,9 +970,15 @@ private fun ManualProductDialog(
                                 }
                             }
 
-                            if (fotoUrl.startsWith("file://") || fotoUrl.startsWith("content://")) {
+                            if (fotoUrl.startsWith("file://") || fotoUrl.startsWith("content://") || fotoUrl.startsWith("/")) {
                                 IconButton(
-                                    onClick = { pendingCropUri = Uri.parse(fotoUrl) },
+                                    onClick = {
+                                        pendingCropUri = if (fotoUrl.startsWith("/")) {
+                                            Uri.fromFile(File(fotoUrl))
+                                        } else {
+                                            Uri.parse(fotoUrl)
+                                        }
+                                    },
                                     modifier = Modifier.testTag("manual_product_crop_photo_button")
                                 ) {
                                     Icon(Icons.Default.Crop, contentDescription = "Sesuaikan Area Foto", tint = PrimaryBlue)
@@ -975,6 +991,36 @@ private fun ManualProductDialog(
                                     modifier = Modifier.testTag("manual_product_clear_photo_button")
                                 ) {
                                     Icon(Icons.Default.Close, contentDescription = "Hapus Foto Produk", tint = DangerRed)
+                                }
+                            }
+                        }
+
+                        if (aiPhotoState is ManualAiPhotoState.Success && fotoUrl.isNotBlank()) {
+                            Surface(
+                                color = SuccessGreenContainer,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, SuccessGreen.copy(alpha = 0.4f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("manual_product_ai_photo_success")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.CheckCircle,
+                                        contentDescription = null,
+                                        tint = SuccessGreen,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Foto produk AI berhasil dibuat dan ditempelkan ke produk ini.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = OnSuccessGreenContainer,
+                                        fontWeight = FontWeight.Medium
+                                    )
                                 }
                             }
                         }

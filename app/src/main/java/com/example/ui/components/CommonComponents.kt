@@ -133,6 +133,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.R
 import com.example.domain.model.CashFlowRecord
 import com.example.domain.model.PhoneNormalizer
@@ -162,6 +163,7 @@ import com.example.util.Formatters
 import com.example.util.WhatsAppManager
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -256,10 +258,18 @@ fun ProductThumbnail(
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(12.dp)
-    if (fotoUrl.isNotBlank()) {
+    val cleanUrl = fotoUrl.trim()
+    if (cleanUrl.isNotBlank()) {
+        val modelData: Any = if (cleanUrl.startsWith("/")) File(cleanUrl) else cleanUrl
         AsyncImage(
-            model = fotoUrl,
+            model = ImageRequest.Builder(LocalContext.current)
+                .data(modelData)
+                .crossfade(true)
+                .build(),
             contentDescription = "Foto produk $name",
+            placeholder = painterResource(R.drawable.logo_kasir_ku),
+            error = painterResource(R.drawable.logo_kasir_ku),
+            fallback = painterResource(R.drawable.logo_kasir_ku),
             modifier = modifier
                 .clip(shape)
                 .background(SlateSurfaceVariant)
@@ -600,10 +610,18 @@ fun ReceiptPreviewDialog(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         if (settings.tampilLogo) {
-                            if (settings.logoUrl.isNotBlank()) {
+                            val cleanLogo = settings.logoUrl.trim()
+                            if (cleanLogo.isNotBlank()) {
+                                val logoModel: Any = if (cleanLogo.startsWith("/")) File(cleanLogo) else cleanLogo
                                 AsyncImage(
-                                    model = settings.logoUrl,
+                                    model = ImageRequest.Builder(LocalContext.current)
+                                        .data(logoModel)
+                                        .crossfade(true)
+                                        .build(),
                                     contentDescription = "Logo Toko",
+                                    placeholder = painterResource(R.drawable.logo_kasir_ku),
+                                    error = painterResource(R.drawable.logo_kasir_ku),
+                                    fallback = painterResource(R.drawable.logo_kasir_ku),
                                     modifier = Modifier
                                         .size(56.dp)
                                         .clip(RoundedCornerShape(10.dp)),

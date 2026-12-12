@@ -34,8 +34,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.model.PhoneNormalizer
 import com.example.domain.model.UserAccount
+import androidx.compose.material.icons.filled.WarningAmber
 import com.example.ui.components.UserAvatar
 import com.example.ui.theme.DangerRed
+import com.example.ui.theme.DangerRedContainer
 import com.example.ui.theme.PrimaryBlue
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SlateBackground
@@ -263,9 +265,23 @@ private fun CashierFormDialog(
     var fotoUrl by remember { mutableStateOf(initial?.fotoUrl ?: "") }
     var showPass by remember { mutableStateOf(false) }
 
+    val users by viewModel.users.collectAsStateWithLifecycle()
+    val trimmedUsername = username.trim()
+    val duplicateUser = remember(users, trimmedUsername, initial?.id) {
+        if (trimmedUsername.isEmpty()) {
+            null
+        } else {
+            users.firstOrNull {
+                it.id != initial?.id && it.username.trim().equals(trimmedUsername, ignoreCase = true)
+            }
+        }
+    }
+    val isDuplicateUsername = duplicateUser != null
+
     val phoneValid = PhoneNormalizer.isValidIndonesianPhone(noTelepon)
     val canSubmit = nama.trim().isNotEmpty() &&
-        username.trim().isNotEmpty() &&
+        trimmedUsername.isNotEmpty() &&
+        !isDuplicateUsername &&
         password.isNotEmpty() &&
         phoneValid
 
@@ -299,8 +315,46 @@ private fun CashierFormDialog(
                     onValueChange = { username = it },
                     label = { Text("Username Login Karyawan") },
                     singleLine = true,
+                    isError = isDuplicateUsername,
+                    supportingText = if (isDuplicateUsername) {
+                        {
+                            Text(
+                                text = "Username '$trimmedUsername' sudah dipakai. Silakan buat username lain.",
+                                color = DangerRed
+                            )
+                        }
+                    } else null,
                     modifier = Modifier.fillMaxWidth().testTag("cashier_username_input")
                 )
+                if (isDuplicateUsername) {
+                    Surface(
+                        color = DangerRedContainer,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, DangerRed.copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("cashier_duplicate_username_warning")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.WarningAmber,
+                                contentDescription = null,
+                                tint = DangerRed,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Username '$trimmedUsername' sudah dipakai oleh ${duplicateUser?.nama ?: "akun lain"}. Silakan buat username lain.",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DangerRed
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },

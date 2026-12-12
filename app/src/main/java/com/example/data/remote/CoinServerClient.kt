@@ -156,14 +156,31 @@ class CoinServerClient(
             val deviceId = getOrCreateDeviceId()
             val cleanAction = actionType.trim().uppercase()
             val cleanCost = cost.coerceAtLeast(1)
+            val cleanRef = refCode.trim()
             val payload = JSONObject().apply {
                 put("p_no_wa", phone)
                 put("p_action_type", cleanAction)
-                put("p_ref_code", refCode.trim())
+                put("p_ref_code", cleanRef)
                 put("p_app_signature", activeConfig.clientAccessKey)
                 put("p_device_id", deviceId)
             }
-            val raw = executeRpc("rpc_client_consume_coins", payload, activeConfig)
+            val raw = try {
+                executeRpc("rpc_client_consume_coins", payload, activeConfig)
+            } catch (err: Throwable) {
+                if (cleanAction !in setOf("TRANSAKSI", "EKSPOR") && isInvalidActionTypeError(err)) {
+                    val fallbackRef = if (cleanRef.isNotBlank()) "$cleanAction:$cleanRef" else cleanAction
+                    val fallbackPayload = JSONObject().apply {
+                        put("p_no_wa", phone)
+                        put("p_action_type", "TRANSAKSI")
+                        put("p_ref_code", fallbackRef)
+                        put("p_app_signature", activeConfig.clientAccessKey)
+                        put("p_device_id", deviceId)
+                    }
+                    executeRpc("rpc_client_consume_coins", fallbackPayload, activeConfig)
+                } else {
+                    throw err
+                }
+            }
             parseConsumeResult(raw, cleanAction, defaultCharged = cleanCost)
         }
     }
@@ -475,6 +492,25 @@ class CoinServerClient(
                     "device locked" in msg ||
                     "terkunci pada perangkat lain" in msg ||
                     "terkunci di perangkat lain" in msg
+                ) {
+                    return true
+                }
+                current = current.cause
+                depth++
+            }
+            return false
+        }
+
+        internal fun isInvalidActionTypeError(err: Throwable?): Boolean {
+            var current: Throwable? = err
+            var depth = 0
+            while (current != null && depth < 5) {
+                val msg = current.message.orEmpty().lowercase()
+                if ("invalid action type" in msg ||
+                    "unknown action" in msg ||
+                    "unsupported action" in msg ||
+                    ("invalid action" in msg) ||
+                    ("action_type" in msg && ("invalid" in msg || "tidak valid" in msg))
                 ) {
                     return true
                 }

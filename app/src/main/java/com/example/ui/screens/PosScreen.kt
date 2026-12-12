@@ -22,10 +22,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Remove
@@ -71,6 +73,7 @@ import com.example.domain.model.ProductDiscount
 import com.example.domain.model.ScannerMode
 import com.example.domain.model.TransactionRecord
 import com.example.ui.components.CameraBarcodeScannerDialog
+import com.example.ui.components.ProductThumbnail
 import com.example.ui.components.ReceiptPreviewDialog
 import com.example.ui.components.SplitBillOrderDialog
 import com.example.ui.components.hardwareBarcodeScanner
@@ -92,7 +95,7 @@ import com.example.util.Formatters
 
 private enum class PosEntryMode(val label: String) {
     NORMAL("Normal"),
-    CUSTOM("Costum")
+    CUSTOM("Custom")
 }
 
 private enum class PosCatalogViewMode(val label: String) {
@@ -150,13 +153,13 @@ fun PosScreen(
                 }
             }
     ) {
-        // Header Ringkas + Mode Normal (Default) & Costum + Tombol Switch Thumbnail/List disamping Barcode
+        // Header Ringkas + Mode Normal & Custom (seragam ukuran FilterChip Semua) + Tombol Thumbnail/List & Barcode
         Surface(color = PureWhite, shadowElevation = 2.dp) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -168,7 +171,7 @@ fun PosScreen(
                             text = if (posEntryMode == PosEntryMode.NORMAL) {
                                 "Transaksi POS (Mode Normal)"
                             } else {
-                                "Transaksi POS (Mode Costum)"
+                                "Transaksi POS (Mode Custom)"
                             },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
@@ -192,55 +195,105 @@ fun PosScreen(
                         if (posEntryMode == PosEntryMode.NORMAL) {
                             Surface(
                                 color = SlateBackground,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 border = BorderStroke(1.dp, SlateBorder),
                                 modifier = Modifier
-                                    .height(48.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable {
-                                        catalogViewMode = if (catalogViewMode == PosCatalogViewMode.THUMBNAIL) {
-                                            PosCatalogViewMode.LIST
-                                        } else {
-                                            PosCatalogViewMode.THUMBNAIL
-                                        }
-                                    }
+                                    .height(32.dp)
                                     .testTag("pos_catalog_view_mode_switch")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    modifier = Modifier.padding(2.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = if (catalogViewMode == PosCatalogViewMode.THUMBNAIL) Icons.Default.Add else Icons.Default.Remove,
-                                        contentDescription = "Switch View Mode",
-                                        tint = PrimaryBlue,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(
-                                        text = if (catalogViewMode == PosCatalogViewMode.THUMBNAIL) "Thumbnail" else "List",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = SlateTextPrimary
-                                    )
+                                    val isThumb = catalogViewMode == PosCatalogViewMode.THUMBNAIL
+                                    Surface(
+                                        color = if (isThumb) PrimaryBlue else androidx.compose.ui.graphics.Color.Transparent,
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier
+                                            .height(26.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .clickable { catalogViewMode = PosCatalogViewMode.THUMBNAIL }
+                                            .testTag("pos_view_mode_thumbnail")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.GridView,
+                                                contentDescription = "Mode Thumbnail",
+                                                tint = if (isThumb) PureWhite else SlateTextSecondary,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(
+                                                text = "Thumbnail",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isThumb) PureWhite else SlateTextPrimary
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        color = if (!isThumb) PrimaryBlue else androidx.compose.ui.graphics.Color.Transparent,
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier
+                                            .height(26.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .clickable { catalogViewMode = PosCatalogViewMode.LIST }
+                                            .testTag("pos_view_mode_list")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.FormatListBulleted,
+                                                contentDescription = "Mode List",
+                                                tint = if (!isThumb) PureWhite else SlateTextSecondary,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(
+                                                text = "List",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (!isThumb) PureWhite else SlateTextPrimary
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
 
                         Surface(
                             color = PrimaryBlueContainer,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, PrimaryBlue.copy(alpha = 0.25f)),
                             modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .height(32.dp)
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable { showScannerDialog = true }
                                 .testTag("pos_scan_toggle_button")
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                                 Icon(
                                     Icons.Default.QrCodeScanner,
                                     contentDescription = "Scan QR/Barcode",
-                                    tint = PrimaryBlue
+                                    tint = PrimaryBlue,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = "Barcode",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PrimaryBlue
                                 )
                             }
                         }
@@ -249,52 +302,68 @@ fun PosScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     val isNormalSelected = posEntryMode == PosEntryMode.NORMAL
-                    Button(
+                    FilterChip(
+                        selected = isNormalSelected,
                         onClick = { posEntryMode = PosEntryMode.NORMAL },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isNormalSelected) PrimaryBlue else SlateBackground,
-                            contentColor = if (isNormalSelected) PureWhite else SlateTextPrimary
+                        label = {
+                            Text(
+                                text = "Normal",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = PrimaryBlue,
+                            selectedLabelColor = PureWhite,
+                            containerColor = SlateBackground,
+                            labelColor = SlateTextPrimary
                         ),
-                        border = if (isNormalSelected) null else BorderStroke(1.dp, SlateBorder),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("pos_mode_normal_button")
-                    ) {
-                        Text("Normal", fontWeight = FontWeight.Bold)
-                    }
-                    Button(
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isNormalSelected,
+                            borderColor = SlateBorder
+                        ),
+                        modifier = Modifier.testTag("pos_mode_normal_button")
+                    )
+                    FilterChip(
+                        selected = !isNormalSelected,
                         onClick = { posEntryMode = PosEntryMode.CUSTOM },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (!isNormalSelected) PrimaryBlue else SlateBackground,
-                            contentColor = if (!isNormalSelected) PureWhite else SlateTextPrimary
+                        label = {
+                            Text(
+                                text = "Custom",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = PrimaryBlue,
+                            selectedLabelColor = PureWhite,
+                            containerColor = SlateBackground,
+                            labelColor = SlateTextPrimary
                         ),
-                        border = if (!isNormalSelected) null else BorderStroke(1.dp, SlateBorder),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("pos_mode_custom_button")
-                    ) {
-                        Text("Costum", fontWeight = FontWeight.Bold)
-                    }
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = !isNormalSelected,
+                            borderColor = SlateBorder
+                        ),
+                        modifier = Modifier.testTag("pos_mode_custom_button")
+                    )
                 }
             }
         }
 
-        // Body: Normal (Default Katalog Produk + Keranjang) vs Costum (Input Manual + Keranjang)
+        // Body: Normal (Katalog Produk tanpa daftar keranjang) vs Custom (Input Manual + Daftar Keranjang)
         Box(modifier = Modifier.weight(1f)) {
             if (posEntryMode == PosEntryMode.NORMAL) {
                 NormalPosCatalogPanel(
                     products = products,
                     cart = cart,
                     activeDiscountMap = activeDiscountMap,
+                    catalogViewMode = catalogViewMode,
                     searchQuery = searchQuery,
                     onSearchQueryChange = { searchQuery = it },
                     selectedCategory = selectedCategory,
@@ -304,8 +373,6 @@ fun PosScreen(
                     onAddProduct = { viewModel.addToCart(it) },
                     onIncrementCart = { viewModel.incrementCartItem(it) },
                     onDecrementCart = { viewModel.decrementCartItem(it) },
-                    onEditCartItem = { editingCartItem = it },
-                    onDeleteCartItem = { viewModel.removeCartItem(it.productId) },
                     onSwitchToCustom = { posEntryMode = PosEntryMode.CUSTOM }
                 )
             } else {
@@ -499,6 +566,7 @@ private fun NormalPosCatalogPanel(
     products: List<Product>,
     cart: List<CartItem>,
     activeDiscountMap: Map<String, ProductDiscount>,
+    catalogViewMode: PosCatalogViewMode,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     selectedCategory: String,
@@ -508,8 +576,6 @@ private fun NormalPosCatalogPanel(
     onAddProduct: (Product) -> Unit,
     onIncrementCart: (String) -> Unit,
     onDecrementCart: (String) -> Unit,
-    onEditCartItem: (CartItem) -> Unit,
-    onDeleteCartItem: (CartItem) -> Unit,
     onSwitchToCustom: () -> Unit
 ) {
     val categories = remember(products) {
@@ -640,7 +706,7 @@ private fun NormalPosCatalogPanel(
                             color = SlateTextPrimary
                         )
                         Text(
-                            text = "Tambahkan produk di menu Produk atau gunakan Mode Costum untuk input manual.",
+                            text = "Tambahkan produk di menu Produk atau gunakan Mode Custom untuk input manual.",
                             style = MaterialTheme.typography.bodySmall,
                             color = SlateTextSecondary
                         )
@@ -649,8 +715,172 @@ private fun NormalPosCatalogPanel(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.height(48.dp)
                         ) {
-                            Text("Gunakan Mode Costum", fontWeight = FontWeight.Bold)
+                            Text("Gunakan Mode Custom", fontWeight = FontWeight.Bold)
                         }
+                    }
+                }
+            }
+        } else if (catalogViewMode == PosCatalogViewMode.THUMBNAIL) {
+            val rows = remember(filteredProducts) { filteredProducts.chunked(2) }
+            items(rows, key = { row -> row.joinToString("_") { it.id } }) { rowProducts ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    rowProducts.forEach { prod ->
+                        val discount = activeDiscountMap[prod.id]
+                        val finalPrice = discount?.applyToPrice(prod.hargaJual) ?: prod.hargaJual
+                        val cartItem = cartMap[prod.id]
+                        val outOfStock = !prod.isUnlimitedStock && prod.stok <= 0
+
+                        Card(
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = PureWhite),
+                            border = BorderStroke(
+                                width = if (cartItem != null) 1.5.dp else 1.dp,
+                                color = if (cartItem != null) PrimaryBlue else SlateBorder
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("pos_catalog_product_${prod.id}")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !outOfStock && !isCadanganDepleted) {
+                                        onAddProduct(prod)
+                                    }
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    ProductThumbnail(
+                                        fotoUrl = prod.fotoUrl,
+                                        name = prod.namaProduk,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(92.dp)
+                                    )
+                                    if (discount != null) {
+                                        Surface(
+                                            color = SuccessGreenContainer,
+                                            shape = RoundedCornerShape(6.dp),
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(6.dp)
+                                        ) {
+                                            Text(
+                                                text = "Diskon",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = SuccessGreen,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Text(
+                                    text = prod.namaProduk,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SlateTextPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+
+                                Text(
+                                    text = when {
+                                        prod.isUnlimitedStock -> "Stok Unlimited"
+                                        outOfStock -> "Stok Habis"
+                                        else -> "Stok: ${prod.stok} ${prod.satuan}".trim()
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (outOfStock) DangerRed else SlateTextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = Formatters.rupiah(finalPrice),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = PrimaryBlue,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (discount != null && finalPrice < prod.hargaJual) {
+                                        Text(
+                                            text = Formatters.rupiah(prod.hargaJual),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            textDecoration = TextDecoration.LineThrough,
+                                            color = SlateTextMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+
+                                if (cartItem != null) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        IconButton(
+                                            onClick = { onDecrementCart(prod.id) },
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .testTag("pos_catalog_dec_${prod.id}")
+                                        ) {
+                                            Icon(Icons.Default.Remove, contentDescription = "Kurangi ${prod.namaProduk}")
+                                        }
+                                        Text(
+                                            text = cartItem.qty.toString(),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = PrimaryBlue
+                                        )
+                                        IconButton(
+                                            onClick = { onIncrementCart(prod.id) },
+                                            enabled = !isCadanganDepleted,
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .testTag("pos_catalog_inc_${prod.id}")
+                                        ) {
+                                            Icon(Icons.Default.Add, contentDescription = "Tambah ${prod.namaProduk}", tint = PrimaryBlue)
+                                        }
+                                    }
+                                } else {
+                                    Button(
+                                        onClick = { onAddProduct(prod) },
+                                        enabled = !outOfStock && !isCadanganDepleted,
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                                        contentPadding = PaddingValues(horizontal = 8.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(38.dp)
+                                            .testTag("pos_catalog_add_${prod.id}")
+                                    ) {
+                                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = if (outOfStock) "Habis" else "Tambah",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (rowProducts.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -678,10 +908,16 @@ private fun NormalPosCatalogPanel(
                             .clickable(enabled = !outOfStock && !isCadanganDepleted) {
                                 onAddProduct(prod)
                             }
-                            .padding(14.dp),
+                            .padding(12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        ProductThumbnail(
+                            fotoUrl = prod.fotoUrl,
+                            name = prod.namaProduk,
+                            modifier = Modifier.size(46.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -744,14 +980,14 @@ private fun NormalPosCatalogPanel(
                             }
                         }
 
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(8.dp))
 
                         if (cartItem != null) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(
                                     onClick = { onDecrementCart(prod.id) },
                                     modifier = Modifier
-                                        .size(48.dp)
+                                        .size(42.dp)
                                         .testTag("pos_catalog_dec_${prod.id}")
                                 ) {
                                     Icon(Icons.Default.Remove, contentDescription = "Kurangi ${prod.namaProduk}")
@@ -761,13 +997,13 @@ private fun NormalPosCatalogPanel(
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = PrimaryBlue,
-                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 2.dp)
                                 )
                                 IconButton(
                                     onClick = { onIncrementCart(prod.id) },
                                     enabled = !isCadanganDepleted,
                                     modifier = Modifier
-                                        .size(48.dp)
+                                        .size(42.dp)
                                         .testTag("pos_catalog_inc_${prod.id}")
                                 ) {
                                     Icon(Icons.Default.Add, contentDescription = "Tambah ${prod.namaProduk}", tint = PrimaryBlue)
@@ -779,137 +1015,14 @@ private fun NormalPosCatalogPanel(
                                 enabled = !outOfStock && !isCadanganDepleted,
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
-                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp),
                                 modifier = Modifier
-                                    .height(48.dp)
+                                    .height(40.dp)
                                     .testTag("pos_catalog_add_${prod.id}")
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(if (outOfStock) "Habis" else "Tambah", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if (cart.isNotEmpty()) {
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp, start = 2.dp, end = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Daftar Keranjang (${cart.size} item)",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = SlateTextPrimary
-                    )
-                    Text(
-                        text = "Ketuk Ubah untuk menyesuaikan item",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = SlateTextMuted
-                    )
-                }
-            }
-
-            items(cart, key = { "normal_cart_${it.productId}" }) { item ->
-                val cleanUnit = item.satuan.trim()
-                val unitSuffix = if (cleanUnit.isNotBlank()) " $cleanUnit" else ""
-                val pricePerLabel = if (cleanUnit.isNotBlank()) {
-                    "${Formatters.rupiah(item.hargaJual)}/$cleanUnit"
-                } else {
-                    Formatters.rupiah(item.hargaJual)
-                }
-
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = PureWhite),
-                    border = BorderStroke(1.dp, SlateBorder),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.namaProduk,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = SlateTextPrimary
-                                )
-                                Text(
-                                    text = "${item.qty}$unitSuffix × $pricePerLabel",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = SlateTextSecondary
-                                )
-                            }
-                            Text(
-                                text = Formatters.rupiah(item.subtotal),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = PrimaryBlue
-                            )
-                        }
-
-                        HorizontalDivider(color = SlateBorder.copy(alpha = 0.65f))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = { onDecrementCart(item.productId) },
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(Icons.Default.Remove, contentDescription = "Kurangi Jumlah")
-                                }
-                                Text(
-                                    text = "${item.qty}$unitSuffix",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = PrimaryBlue,
-                                    modifier = Modifier.padding(horizontal = 6.dp)
-                                )
-                                IconButton(
-                                    onClick = { onIncrementCart(item.productId) },
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(Icons.Default.Add, contentDescription = "Tambah Jumlah", tint = PrimaryBlue)
-                                }
-                            }
-
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                OutlinedButton(
-                                    onClick = { onEditCartItem(item) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(1.dp, PrimaryBlue.copy(alpha = 0.6f)),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier.height(40.dp)
-                                ) {
-                                    Icon(Icons.Default.Edit, contentDescription = "Ubah Item", tint = PrimaryBlue, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Ubah", style = MaterialTheme.typography.labelMedium, color = PrimaryBlue)
-                                }
-                                IconButton(
-                                    onClick = { onDeleteCartItem(item) },
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Hapus Item", tint = DangerRed)
-                                }
                             }
                         }
                     }

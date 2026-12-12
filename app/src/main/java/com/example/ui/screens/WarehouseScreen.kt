@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,6 +83,13 @@ import com.example.domain.model.StockOpnameRecord
 import com.example.domain.model.Supplier
 import com.example.domain.model.WarehouseSummary
 import com.example.ui.components.CameraBarcodeScannerDialog
+import com.example.ui.components.EconomicEmptyRow
+import com.example.ui.components.EconomicHeaderCell
+import com.example.ui.components.EconomicNumericCell
+import com.example.ui.components.EconomicTableCard
+import com.example.ui.components.EconomicTableDataRow
+import com.example.ui.components.EconomicTableFooterRow
+import com.example.ui.components.EconomicTableHeaderRow
 import com.example.ui.components.ProductThumbnail
 import com.example.ui.components.ReportExcelActionBar
 import com.example.ui.theme.DangerRed
@@ -302,26 +310,25 @@ private fun WarehouseOverviewTab(
         }
 
         item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = PureWhite),
-                border = BorderStroke(1.dp, SlateBorder),
-                modifier = Modifier.fillMaxWidth()
+            EconomicTableCard(
+                title = "Valuasi Aset Gudang",
+                subtitle = "Ikhtisar Nilai Modal HPP & Potensi Laba (Satuan: Rp)"
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "Valuasi Aset Gudang",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = SlateTextPrimary
-                    )
-                    MetricRow("Nilai Aset Modal (HPP)", Formatters.rupiah(summary.totalAssetModal), PrimaryBlue)
-                    MetricRow("Potensi Nilai Jual", Formatters.rupiah(summary.totalAssetJual), SlateTextPrimary)
-                    HorizontalDivider(color = SlateBorder)
-                    MetricRow("Estimasi Potensi Laba", Formatters.rupiah(summary.potentialProfit), SuccessGreen)
+                EconomicTableHeaderRow {
+                    EconomicHeaderCell("Komponen Aset", Modifier.weight(0.60f))
+                    EconomicHeaderCell("Nilai (Rp)", Modifier.weight(0.40f), TextAlign.End)
+                }
+                EconomicTableDataRow(index = 0) {
+                    Text("Nilai Aset Modal (HPP)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.60f))
+                    EconomicNumericCell(Formatters.number(summary.totalAssetModal), Modifier.weight(0.40f), PrimaryBlue, FontWeight.SemiBold)
+                }
+                EconomicTableDataRow(index = 1) {
+                    Text("Potensi Nilai Jual", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.60f))
+                    EconomicNumericCell(Formatters.number(summary.totalAssetJual), Modifier.weight(0.40f), SlateTextPrimary)
+                }
+                EconomicTableFooterRow {
+                    Text("ESTIMASI POTENSI LABA", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = PrimaryBlue, modifier = Modifier.weight(0.60f))
+                    EconomicNumericCell(Formatters.number(summary.potentialProfit), Modifier.weight(0.40f), SuccessGreen, FontWeight.Bold)
                 }
             }
         }
@@ -355,67 +362,50 @@ private fun WarehouseOverviewTab(
         }
 
         item {
-            Text(
-                text = "Peringatan Stok Habis & Menipis (${alertProducts.size})",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = SlateTextPrimary
-            )
-        }
-
-        if (alertProducts.isEmpty()) {
-            item {
-                Surface(
-                    color = SuccessGreenContainer,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "Semua produk memiliki stok aman (> 5 unit).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = SuccessGreen,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(14.dp)
-                    )
+            EconomicTableCard(
+                title = "Peringatan Stok Habis & Menipis (${alertProducts.size} SKU)",
+                subtitle = "Ambang stok kritis <= 5 unit",
+                scrollableHorizontally = true,
+                minScrollTableWidth = 540.dp
+            ) {
+                EconomicTableHeaderRow {
+                    EconomicHeaderCell("Nama Produk", Modifier.weight(0.36f))
+                    EconomicHeaderCell("Kategori", Modifier.weight(0.24f))
+                    EconomicHeaderCell("Sisa Stok", Modifier.weight(0.20f), TextAlign.End)
+                    EconomicHeaderCell("Aksi", Modifier.weight(0.20f), TextAlign.End)
                 }
-            }
-        } else {
-            items(alertProducts, key = { "alert_${it.id}" }) { prod ->
-                val isEmpty = prod.stok <= 0
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = PureWhite),
-                    border = BorderStroke(1.dp, if (isEmpty) DangerRed.copy(alpha = 0.5f) else WarningAmber.copy(alpha = 0.5f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ProductThumbnail(
-                            fotoUrl = prod.fotoUrl,
-                            name = prod.namaProduk,
-                            modifier = Modifier.size(44.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(prod.namaProduk, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Text(
-                                text = "${prod.kategori} • Sisa: ${prod.stok} ${prod.satuan}",
-                                style = MaterialTheme.typography.bodySmall,
+                if (alertProducts.isEmpty()) {
+                    EconomicEmptyRow("Semua produk memiliki stok aman (> 5 unit).")
+                } else {
+                    alertProducts.forEachIndexed { idx, prod ->
+                        val isEmpty = prod.stok <= 0
+                        EconomicTableDataRow(index = idx) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(0.36f)
+                            ) {
+                                ProductThumbnail(fotoUrl = prod.fotoUrl, name = prod.namaProduk, modifier = Modifier.size(32.dp))
+                                Text(prod.namaProduk, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                            Text(prod.kategori.ifBlank { "-" }, style = MaterialTheme.typography.labelSmall, color = SlateTextSecondary, modifier = Modifier.weight(0.24f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            EconomicNumericCell(
+                                text = "${prod.stok} ${prod.satuan}",
                                 color = if (isEmpty) DangerRed else WarningAmber,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(0.20f)
                             )
-                        }
-                        OutlinedButton(
-                            onClick = { onQuickRestock(prod) },
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, PrimaryBlue),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            modifier = Modifier.height(40.dp)
-                        ) {
-                            Text("Restok", color = PrimaryBlue, style = MaterialTheme.typography.labelMedium)
+                            Box(modifier = Modifier.weight(0.20f), contentAlignment = Alignment.CenterEnd) {
+                                OutlinedButton(
+                                    onClick = { onQuickRestock(prod) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, PrimaryBlue),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                    modifier = Modifier.height(34.dp)
+                                ) {
+                                    Text("Restok", color = PrimaryBlue, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
                         }
                     }
                 }
@@ -424,41 +414,32 @@ private fun WarehouseOverviewTab(
 
         if (categoryBreakdowns.isNotEmpty()) {
             item {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "Valuasi per Kategori",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = SlateTextPrimary
-                )
-            }
-            items(categoryBreakdowns, key = { "cat_${it.first}" }) { (cat, counts, assetModal) ->
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = PureWhite),
-                    border = BorderStroke(1.dp, SlateBorder)
+                val totalSkus = remember(categoryBreakdowns) { categoryBreakdowns.sumOf { it.second.first } }
+                val totalUnits = remember(categoryBreakdowns) { categoryBreakdowns.sumOf { it.second.second } }
+                val totalModalVal = remember(categoryBreakdowns) { categoryBreakdowns.sumOf { it.third } }
+                EconomicTableCard(
+                    title = "Tabel Valuasi Aset per Kategori",
+                    subtitle = "Distribusi stok dan nilai modal gudang (Satuan: Rp)"
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(cat, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "${counts.first} SKU • ${counts.second} unit",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = SlateTextSecondary
-                            )
+                    EconomicTableHeaderRow {
+                        EconomicHeaderCell("Kategori", Modifier.weight(0.34f))
+                        EconomicHeaderCell("SKU", Modifier.weight(0.14f), TextAlign.End)
+                        EconomicHeaderCell("Unit", Modifier.weight(0.20f), TextAlign.End)
+                        EconomicHeaderCell("Modal (Rp)", Modifier.weight(0.32f), TextAlign.End)
+                    }
+                    categoryBreakdowns.forEachIndexed { idx, (cat, counts, assetModal) ->
+                        EconomicTableDataRow(index = idx) {
+                            Text(cat, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(0.34f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            EconomicNumericCell("${counts.first}", Modifier.weight(0.14f))
+                            EconomicNumericCell(Formatters.number(counts.second.toLong()), Modifier.weight(0.20f), SlateTextSecondary)
+                            EconomicNumericCell(Formatters.number(assetModal), Modifier.weight(0.32f), PrimaryBlue, FontWeight.SemiBold)
                         }
-                        Text(
-                            text = Formatters.rupiah(assetModal),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryBlue
-                        )
+                    }
+                    EconomicTableFooterRow {
+                        Text("TOTAL", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = PrimaryBlue, modifier = Modifier.weight(0.34f))
+                        EconomicNumericCell("$totalSkus", Modifier.weight(0.14f), PrimaryBlue, FontWeight.Bold)
+                        EconomicNumericCell(Formatters.number(totalUnits.toLong()), Modifier.weight(0.20f), PrimaryBlue, FontWeight.Bold)
+                        EconomicNumericCell(Formatters.number(totalModalVal), Modifier.weight(0.32f), PrimaryBlue, FontWeight.Bold)
                     }
                 }
             }

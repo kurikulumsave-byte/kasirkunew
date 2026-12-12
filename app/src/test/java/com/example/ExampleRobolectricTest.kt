@@ -1404,7 +1404,7 @@ class ExampleRobolectricTest {
         val waText = WhatsAppManager.buildReceiptText(trx, settings)
         assertTrue(waText.contains("Biaya Layanan"))
         assertTrue(waText.contains("Pajak Resto"))
-        assertTrue(waText.contains("cread by aplikasi Kasir KU"))
+        assertTrue(waText.contains("create by aplikasi Kasir KU"))
         assertFalse(waText.contains("WA: 0856-9277-7761"))
 
         val escV1Text = String(
@@ -1413,7 +1413,7 @@ class ExampleRobolectricTest {
         )
         assertTrue(escV1Text.contains("Biaya Layanan"))
         assertTrue(escV1Text.contains("Pajak Resto"))
-        assertTrue(escV1Text.contains("cread by aplikasi Kasir KU"))
+        assertTrue(escV1Text.contains("create by aplikasi Kasir KU"))
         assertFalse(escV1Text.contains("WA: 0856-9277-7761"))
         assertFalse(escV1Text.contains("Powered by Kasir KU"))
 
@@ -1538,7 +1538,8 @@ class ExampleRobolectricTest {
                 namaWarung = "Warung Hendra Jaya",
                 alamat = "Jl. Sudirman No. 8",
                 noTelepon = "085692777761",
-                catatanStruk = "Terima kasih sudah berkunjung"
+                catatanStruk = "Terima kasih sudah berkunjung",
+                logoUrl = "https://example.com/store-logo.png"
             )
             prefs.setProfileSetupCompleted(true)
 
@@ -1553,6 +1554,7 @@ class ExampleRobolectricTest {
             assertEquals("Warung Hendra Jaya", storeBackup.namaWarung)
             assertEquals("Jl. Sudirman No. 8", storeBackup.alamat)
             assertEquals("085692777761", storeBackup.noTelepon)
+            assertEquals("https://example.com/store-logo.png", storeBackup.logoUrl)
             assertTrue(prefs.isProfileSetupCompleted())
 
             // Blank or generic "Owner" placeholder should not overwrite saved name
@@ -2467,5 +2469,75 @@ class ExampleRobolectricTest {
         )
         assertEquals(2, configUpdatedCalls)
         assertEquals("ORD-2026-001", approvedOrder)
+    }
+
+    @Test
+    fun `employee duplicate username validation rejects duplicate across accounts`() = kotlinx.coroutines.runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, KasirDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val prefs = com.example.data.local.SessionPreferences(context)
+            val repo = com.example.data.remote.KasirRepository(
+                context = context,
+                dao = db.kasirDao(),
+                sessionPrefs = prefs,
+                networkMonitor = com.example.util.NetworkMonitor(context)
+            )
+            repo.upsertUser(
+                UserAccount(
+                    id = "USR-1",
+                    nama = "Kasir Satu",
+                    username = "kasir_pagi",
+                    password = "secret",
+                    role = "Kasir",
+                    noTelepon = "6281234567890"
+                )
+            )
+            assertTrue(repo.isUsernameUsedByOtherAccount("KASIR_PAGI"))
+            assertFalse(repo.isUsernameUsedByOtherAccount("KASIR_PAGI", excludeUserId = "USR-1"))
+            val dupRes = repo.upsertUser(
+                UserAccount(
+                    id = "USR-2",
+                    nama = "Kasir Dua",
+                    username = "kasir_pagi",
+                    password = "secret",
+                    role = "Kasir",
+                    noTelepon = "6281234567891"
+                )
+            )
+            assertTrue(dupRes.isFailure)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `buildRasterEscPosV2 with context renders store logo header cleanly`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val trx = TransactionRecord(
+            idTransaksi = "TRX-LOGO-1",
+            tanggal = "2026-12-12",
+            waktu = "10:15",
+            kasir = "Kasir",
+            metodePesanan = "Bayar Langsung",
+            metodeBayar = "Tunai",
+            totalHarga = 20_000L,
+            bayar = 20_000L,
+            kembalian = 0L,
+            status = "Selesai",
+            detailItemJson = TransactionRecord.encodeDetailJson(
+                listOf(CartItem("PRD-1", "8991", "Kopi Susu", 20_000L, 1, "cup"))
+            )
+        )
+        val settings = StoreSettings(namaWarung = "Kedai Logo", tampilLogo = true, printerModul = "v2")
+        val withLogo = com.example.util.EscPosPrinterManager.buildRasterEscPosV2(trx, settings, context)
+        val withoutLogo = com.example.util.EscPosPrinterManager.buildRasterEscPosV2(
+            trx,
+            settings.copy(tampilLogo = false),
+            context
+        )
+        assertTrue(withLogo.size > withoutLogo.size)
     }
 }

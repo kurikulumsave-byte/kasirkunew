@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.Visibility
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -30,6 +32,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.R
 import com.example.domain.model.PhoneNormalizer
 import com.example.domain.model.UserAccount
@@ -38,6 +43,7 @@ import com.example.ui.theme.DangerRedContainer
 import com.example.ui.theme.OnDangerRedContainer
 import com.example.ui.theme.OnSuccessGreenContainer
 import com.example.ui.theme.PrimaryBlue
+import com.example.ui.theme.PrimaryBlueContainer
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SlateBackground
 import com.example.ui.theme.SlateBorder
@@ -46,7 +52,10 @@ import com.example.ui.theme.SlateTextPrimary
 import com.example.ui.theme.SlateTextSecondary
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.SuccessGreenContainer
+import com.example.ui.theme.WarningAmber
+import com.example.ui.theme.WarningAmberContainer
 import com.example.ui.viewmodel.KasirViewModel
+import java.io.File
 import kotlinx.coroutines.delay
 
 @Composable
@@ -54,6 +63,10 @@ fun LoginScreen(
     viewModel: KasirViewModel,
     onLoginSuccess: (UserAccount) -> Unit
 ) {
+    val storeSettings by viewModel.storeSettings.collectAsStateWithLifecycle()
+    val storeBackup by viewModel.savedStoreProfileBackup.collectAsStateWithLifecycle()
+    val activeStoreLogo = storeSettings.logoUrl.ifBlank { storeBackup.logoUrl }.trim()
+
     var selectedRole by remember { mutableStateOf("Admin") } // "Admin" or "Kasir"
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -97,15 +110,35 @@ fun LoginScreen(
                 modifier = Modifier.widthIn(max = 440.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Logo
-                Image(
-                    painter = painterResource(id = R.drawable.logo_mahika_tech),
-                    contentDescription = "Logo Mahika Tech",
-                    modifier = Modifier
-                        .size(120.dp)
-                        .clip(RoundedCornerShape(24.dp)),
-                    contentScale = ContentScale.Fit
-                )
+                // Logo Toko (atau fallback aman logo aplikasi bila belum diatur)
+                if (activeStoreLogo.isNotBlank()) {
+                    val logoModel: Any = if (activeStoreLogo.startsWith("/")) File(activeStoreLogo) else activeStoreLogo
+                    AsyncImage(
+                        model = ImageRequest.Builder(LocalContext.current)
+                            .data(logoModel)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = "Logo Toko",
+                        placeholder = painterResource(id = R.drawable.logo_kasir_ku),
+                        error = painterResource(id = R.drawable.logo_kasir_ku),
+                        fallback = painterResource(id = R.drawable.logo_kasir_ku),
+                        modifier = Modifier
+                            .size(120.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .testTag("login_store_logo"),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(id = R.drawable.logo_kasir_ku),
+                        contentDescription = "Logo Kasir KU",
+                        modifier = Modifier
+                            .size(120.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .testTag("login_store_logo"),
+                        contentScale = ContentScale.Fit
+                    )
+                }
                 Spacer(Modifier.height(14.dp))
                 Text(
                     text = "Kasir KU",
@@ -200,7 +233,33 @@ fun LoginScreen(
                         }
 
                         if (selectedRole.equals("Admin", ignoreCase = true)) {
-                            OutlinedTextField(
+                            Surface(
+                    color = WarningAmberContainer,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, WarningAmber.copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("otp_inbox_spam_info")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MarkEmailRead,
+                            contentDescription = null,
+                            tint = WarningAmber,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Informasi Lokasi Email OTP: Kode OTP 6 digit dapat masuk ke Kotak Masuk (Inbox) atau folder Spam/Junk. Silakan periksa kedua folder tersebut apabila kode belum terlihat.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SlateTextPrimary
+                        )
+                    }
+                }
+                OutlinedTextField(
                                 value = username,
                                 onValueChange = { username = it },
                                 label = { Text("Email / Username Admin") },
@@ -632,6 +691,32 @@ private fun AdminRegistrationDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = SlateTextSecondary
                     )
+                    Surface(
+                        color = WarningAmberContainer,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, WarningAmber.copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("reg_otp_inbox_spam_info")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MarkEmailRead,
+                                contentDescription = null,
+                                tint = WarningAmber,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Info Pengiriman OTP: Kode verifikasi bisa masuk ke Kotak Masuk (Inbox) maupun folder Spam/Junk email Anda. Mohon periksa kedua folder tersebut.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = SlateTextPrimary
+                            )
+                        }
+                    }
                     OutlinedTextField(
                         value = otpCode,
                         onValueChange = { raw ->

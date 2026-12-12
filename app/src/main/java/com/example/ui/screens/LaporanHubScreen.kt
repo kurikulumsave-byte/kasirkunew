@@ -80,11 +80,20 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.model.TransactionRecord
 import com.example.ui.components.CashFlowBottomSheet
+import com.example.ui.components.EconomicCategoryDividerRow
+import com.example.ui.components.EconomicEmptyRow
+import com.example.ui.components.EconomicHeaderCell
+import com.example.ui.components.EconomicNumericCell
+import com.example.ui.components.EconomicTableCard
+import com.example.ui.components.EconomicTableDataRow
+import com.example.ui.components.EconomicTableFooterRow
+import com.example.ui.components.EconomicTableHeaderRow
 import com.example.ui.components.ReceiptPreviewDialog
 import com.example.ui.components.ReportExcelActionBar
 import com.example.ui.theme.DangerRed
@@ -503,42 +512,124 @@ private fun TransaksiPenjualanReportView(viewModel: KasirViewModel) {
             }
         }
 
-        if (periodSales.isEmpty()) {
-            item {
-                Card(colors = CardDefaults.cardColors(containerColor = PureWhite), border = BorderStroke(1.dp, SlateBorder), modifier = Modifier.fillMaxWidth()) {
-                    Text("Belum ada transaksi pada periode ini.", color = SlateTextMuted, modifier = Modifier.padding(20.dp))
+        item {
+            EconomicTableCard(
+                title = "Ikhtisar Kinerja Penjualan",
+                subtitle = "Periode: $period • ${periodSales.size} Transaksi"
+            ) {
+                EconomicTableHeaderRow {
+                    EconomicHeaderCell("Uraian Akun", Modifier.weight(0.50f))
+                    EconomicHeaderCell("Trx", Modifier.weight(0.16f), TextAlign.End)
+                    EconomicHeaderCell("Nilai (Rp)", Modifier.weight(0.34f), TextAlign.End)
+                }
+                EconomicCategoryDividerRow("A. Pendapatan & Harga Pokok")
+                EconomicTableDataRow(index = 0) {
+                    Text("Penjualan Lunas (Omzet)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.50f))
+                    EconomicNumericCell("${paidSales.size}", Modifier.weight(0.16f))
+                    EconomicNumericCell(Formatters.number(grossRevenue), Modifier.weight(0.34f), SuccessGreen, FontWeight.SemiBold)
+                }
+                EconomicTableDataRow(index = 1) {
+                    Text("Estimasi Harga Pokok (HPP)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.50f))
+                    EconomicNumericCell("-", Modifier.weight(0.16f), SlateTextMuted)
+                    EconomicNumericCell(Formatters.number(-totalCogs), Modifier.weight(0.34f), DangerRed)
+                }
+                EconomicCategoryDividerRow("B. Margin & Piutang")
+                EconomicTableDataRow(index = 0) {
+                    Text(
+                        "Laba Kotor (${String.format(Locale.US, "%.1f", grossMarginPct)}%)",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(0.50f)
+                    )
+                    EconomicNumericCell("${paidSales.size}", Modifier.weight(0.16f))
+                    EconomicNumericCell(Formatters.number(grossProfit), Modifier.weight(0.34f), PrimaryBlue, FontWeight.Bold)
+                }
+                EconomicTableDataRow(index = 1) {
+                    Text("Piutang / Belum Lunas", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.50f))
+                    EconomicNumericCell("${unpaidSales.size}", Modifier.weight(0.16f))
+                    EconomicNumericCell(Formatters.number(piutang), Modifier.weight(0.34f), DangerRed)
+                }
+                EconomicTableFooterRow {
+                    Text("TOTAL BRUTO", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = PrimaryBlue, modifier = Modifier.weight(0.50f))
+                    EconomicNumericCell("${periodSales.size}", Modifier.weight(0.16f), PrimaryBlue, FontWeight.Bold)
+                    EconomicNumericCell(Formatters.number(periodSales.sumOf { it.totalHarga }), Modifier.weight(0.34f), PrimaryBlue, FontWeight.Bold)
                 }
             }
-        } else {
-            items(periodSales, key = { it.idTransaksi }) { trx ->
-                val isPaid = trx.status.equals("Selesai", true) || trx.status.equals("Lunas", true)
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = PureWhite),
-                    border = BorderStroke(1.dp, SlateBorder),
-                    modifier = Modifier.fillMaxWidth().clickable { selectedReceipt = trx }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
+        }
+
+        item {
+            val totalPeriodAmount = remember(periodSales) { periodSales.sumOf { it.totalHarga } }
+            EconomicTableCard(
+                title = "Tabel Transaksi Penjualan (${periodSales.size} Baris)",
+                subtitle = "Ketuk baris transaksi untuk melihat pratinjau struk",
+                scrollableHorizontally = true,
+                minScrollTableWidth = 620.dp
+            ) {
+                EconomicTableHeaderRow {
+                    EconomicHeaderCell("Pelanggan / ID", Modifier.weight(0.30f))
+                    EconomicHeaderCell("Tanggal & Kasir", Modifier.weight(0.28f))
+                    EconomicHeaderCell("Metode", Modifier.weight(0.14f))
+                    EconomicHeaderCell("Status", Modifier.weight(0.12f))
+                    EconomicHeaderCell("Total (Rp)", Modifier.weight(0.16f), TextAlign.End)
+                }
+                if (periodSales.isEmpty()) {
+                    EconomicEmptyRow("Belum ada transaksi pada periode ini.")
+                } else {
+                    periodSales.forEachIndexed { idx, trx ->
+                        val isPaid = trx.status.equals("Selesai", true) || trx.status.equals("Lunas", true)
+                        EconomicTableDataRow(index = idx, onClick = { selectedReceipt = trx }) {
+                            Column(modifier = Modifier.weight(0.30f)) {
+                                Text(
+                                    text = trx.parseCustomerName().ifBlank { "Umum" },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SlateTextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "#${trx.idTransaksi.takeLast(8)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = SlateTextMuted,
+                                    maxLines = 1
+                                )
+                            }
                             Text(
-                                text = trx.parseCustomerName().ifBlank { trx.idTransaksi },
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
+                                text = "${trx.tanggal} ${trx.waktu} • ${trx.kasir}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = SlateTextSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(0.28f)
                             )
                             Text(
-                                text = "${trx.tanggal} ${trx.waktu} • ${trx.metodeBayar} • ${trx.kasir}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = SlateTextSecondary
+                                text = trx.metodeBayar.ifBlank { "-" },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = SlateTextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(0.14f)
+                            )
+                            Text(
+                                text = if (isPaid) "Lunas" else trx.status,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isPaid) SuccessGreen else DangerRed,
+                                maxLines = 1,
+                                modifier = Modifier.weight(0.12f)
+                            )
+                            EconomicNumericCell(
+                                text = Formatters.number(trx.totalHarga),
+                                color = if (isPaid) SuccessGreen else DangerRed,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(0.16f)
                             )
                         }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(Formatters.rupiah(trx.totalHarga), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = if (isPaid) SuccessGreen else DangerRed)
-                            Text(if (isPaid) "Lunas" else trx.status, style = MaterialTheme.typography.labelSmall, color = if (isPaid) SuccessGreen else DangerRed)
-                        }
+                    }
+                    EconomicTableFooterRow {
+                        Text("TOTAL PENJUALAN", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = PrimaryBlue, modifier = Modifier.weight(0.72f))
+                        EconomicNumericCell("${periodSales.size} trx", Modifier.weight(0.12f), PrimaryBlue, FontWeight.Bold)
+                        EconomicNumericCell(Formatters.number(totalPeriodAmount), Modifier.weight(0.16f), PrimaryBlue, FontWeight.Bold)
                     }
                 }
             }
@@ -660,52 +751,59 @@ private fun OmzetPerBulanReportView(viewModel: KasirViewModel) {
             }
         }
 
-        if (monthlyStats.isEmpty()) {
-            item {
-                Card(colors = CardDefaults.cardColors(containerColor = PureWhite), border = BorderStroke(1.dp, SlateBorder), modifier = Modifier.fillMaxWidth()) {
-                    Text("Belum ada data penjualan bulanan.", color = SlateTextMuted, modifier = Modifier.padding(20.dp))
+        item {
+            val totalTx = remember(monthlyStats) { monthlyStats.sumOf { it.txCount } }
+            val totalCogs = remember(monthlyStats) { monthlyStats.sumOf { it.cogs } }
+            val totalProfit = totalAllRev - totalCogs
+            val overallAov = if (totalTx > 0) totalAllRev / totalTx else 0L
+
+            EconomicTableCard(
+                title = "Laporan Omzet & Profit Bulanan",
+                subtitle = "Standar Keuangan • Satuan Mata Uang: Rupiah (Rp)",
+                scrollableHorizontally = true,
+                minScrollTableWidth = 680.dp
+            ) {
+                EconomicTableHeaderRow {
+                    EconomicHeaderCell("Bulan", Modifier.weight(0.14f))
+                    EconomicHeaderCell("Trx", Modifier.weight(0.09f), TextAlign.End)
+                    EconomicHeaderCell("Omzet (Rp)", Modifier.weight(0.20f), TextAlign.End)
+                    EconomicHeaderCell("HPP (Rp)", Modifier.weight(0.18f), TextAlign.End)
+                    EconomicHeaderCell("Laba Kotor (Rp)", Modifier.weight(0.19f), TextAlign.End)
+                    EconomicHeaderCell("AOV (Rp)", Modifier.weight(0.11f), TextAlign.End)
+                    EconomicHeaderCell("MoM", Modifier.weight(0.09f), TextAlign.End)
                 }
-            }
-        } else {
-            items(monthlyStats, key = { it.yearMonth }) { st ->
-                val profit = st.revenue - st.cogs
-                val aov = if (st.txCount > 0) st.revenue / st.txCount else 0L
-                val ratio = (st.revenue.toFloat() / maxRev.toFloat()).coerceIn(0f, 1f)
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = PureWhite),
-                    border = BorderStroke(1.dp, SlateBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(st.yearMonth, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                st.momGrowthPct?.let { g ->
-                                    val pos = g >= 0.0
-                                    Surface(color = if (pos) SuccessGreenContainer else DangerRedContainer, shape = RoundedCornerShape(6.dp)) {
-                                        Text(
-                                            text = "${if (pos) "+" else ""}${String.format(Locale.US, "%.1f", g)}% MoM",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (pos) SuccessGreen else DangerRed,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                                Text(Formatters.rupiah(st.revenue), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = PrimaryBlue)
-                            }
+                if (monthlyStats.isEmpty()) {
+                    EconomicEmptyRow("Belum ada data penjualan bulanan.")
+                } else {
+                    monthlyStats.forEachIndexed { idx, st ->
+                        val profit = st.revenue - st.cogs
+                        val aov = if (st.txCount > 0) st.revenue / st.txCount else 0L
+                        val momText = st.momGrowthPct?.let { g ->
+                            "${if (g >= 0.0) "+" else ""}${String.format(Locale.US, "%.1f", g)}%"
+                        } ?: "-"
+                        val momColor = when {
+                            st.momGrowthPct == null -> SlateTextMuted
+                            st.momGrowthPct >= 0.0 -> SuccessGreen
+                            else -> DangerRed
                         }
-                        LinearProgressIndicator(
-                            progress = { ratio },
-                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                            color = PrimaryBlue,
-                            trackColor = SlateSurfaceVariant
-                        )
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${st.txCount} transaksi • AOV ${Formatters.rupiah(aov)}", style = MaterialTheme.typography.labelSmall, color = SlateTextSecondary)
-                            Text("Laba Kotor: ${Formatters.rupiah(profit)}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = SuccessGreen)
+                        EconomicTableDataRow(index = idx) {
+                            Text(st.yearMonth, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(0.14f))
+                            EconomicNumericCell("${st.txCount}", Modifier.weight(0.09f))
+                            EconomicNumericCell(Formatters.number(st.revenue), Modifier.weight(0.20f), PrimaryBlue, FontWeight.SemiBold)
+                            EconomicNumericCell(Formatters.number(st.cogs), Modifier.weight(0.18f), SlateTextSecondary)
+                            EconomicNumericCell(Formatters.number(profit), Modifier.weight(0.19f), if (profit >= 0L) SuccessGreen else DangerRed, FontWeight.Bold)
+                            EconomicNumericCell(Formatters.number(aov), Modifier.weight(0.11f), SlateTextSecondary)
+                            EconomicNumericCell(momText, Modifier.weight(0.09f), momColor, FontWeight.Bold)
                         }
+                    }
+                    EconomicTableFooterRow {
+                        Text("TOTAL", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = PrimaryBlue, modifier = Modifier.weight(0.14f))
+                        EconomicNumericCell("$totalTx", Modifier.weight(0.09f), PrimaryBlue, FontWeight.Bold)
+                        EconomicNumericCell(Formatters.number(totalAllRev), Modifier.weight(0.20f), PrimaryBlue, FontWeight.Bold)
+                        EconomicNumericCell(Formatters.number(totalCogs), Modifier.weight(0.18f), SlateTextPrimary, FontWeight.Bold)
+                        EconomicNumericCell(Formatters.number(totalProfit), Modifier.weight(0.19f), if (totalProfit >= 0L) SuccessGreen else DangerRed, FontWeight.Bold)
+                        EconomicNumericCell(Formatters.number(overallAov), Modifier.weight(0.11f), SlateTextPrimary, FontWeight.Bold)
+                        EconomicNumericCell("-", Modifier.weight(0.09f), SlateTextMuted)
                     }
                 }
             }
@@ -779,57 +877,59 @@ private fun ProdukTerlarisReportView(viewModel: KasirViewModel) {
             }
         }
 
-        if (ranked.isEmpty()) {
-            item {
-                Card(colors = CardDefaults.cardColors(containerColor = PureWhite), border = BorderStroke(1.dp, SlateBorder), modifier = Modifier.fillMaxWidth()) {
-                    Text("Belum ada data penjualan produk.", color = SlateTextMuted, modifier = Modifier.padding(20.dp))
+        item {
+            val sumQty = remember(ranked) { ranked.sumOf { it.qty } }
+            val sumRev = remember(ranked) { ranked.sumOf { it.revenue } }
+            val sumProfit = remember(ranked) { ranked.sumOf { it.grossProfit } }
+
+            EconomicTableCard(
+                title = "Tabel Produk Terlaris (${ranked.size} SKU)",
+                subtitle = "Diurutkan berdasarkan kuantitas terjual terbanyak",
+                scrollableHorizontally = true,
+                minScrollTableWidth = 600.dp
+            ) {
+                EconomicTableHeaderRow {
+                    EconomicHeaderCell("#", Modifier.weight(0.08f))
+                    EconomicHeaderCell("Nama Produk", Modifier.weight(0.32f))
+                    EconomicHeaderCell("Qty", Modifier.weight(0.14f), TextAlign.End)
+                    EconomicHeaderCell("Porsi", Modifier.weight(0.12f), TextAlign.End)
+                    EconomicHeaderCell("Omzet (Rp)", Modifier.weight(0.17f), TextAlign.End)
+                    EconomicHeaderCell("Laba (Rp)", Modifier.weight(0.17f), TextAlign.End)
                 }
-            }
-        } else {
-            itemsIndexed(ranked, key = { _, item -> item.key }) { idx, item ->
-                val sharePct = (item.qty * 100f) / totalUnits.toFloat()
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = PureWhite),
-                    border = BorderStroke(1.dp, SlateBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                color = if (idx < 3) WarningAmberContainer else PrimaryBlueContainer,
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = "#${idx + 1}",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (idx < 3) WarningAmber else PrimaryBlue
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(item.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                Text(
-                                    text = "Terjual ${item.qty} ${item.unit} (${String.format(Locale.US, "%.1f", sharePct)}% porsi)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = SlateTextSecondary
-                                )
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(Formatters.rupiah(item.revenue), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = PrimaryBlue)
-                                Text("Laba ${Formatters.rupiah(item.grossProfit)}", style = MaterialTheme.typography.labelSmall, color = SuccessGreen)
-                            }
+                if (ranked.isEmpty()) {
+                    EconomicEmptyRow("Belum ada data penjualan produk.")
+                } else {
+                    ranked.forEachIndexed { idx, item ->
+                        val sharePct = (item.qty * 100f) / totalUnits.toFloat()
+                        EconomicTableDataRow(index = idx) {
+                            Text(
+                                text = "${idx + 1}",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (idx < 3) WarningAmber else SlateTextSecondary,
+                                modifier = Modifier.weight(0.08f)
+                            )
+                            Text(
+                                text = item.name,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = SlateTextPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(0.32f)
+                            )
+                            EconomicNumericCell("${Formatters.number(item.qty.toLong())} ${item.unit}", Modifier.weight(0.14f))
+                            EconomicNumericCell("${String.format(Locale.US, "%.1f", sharePct)}%", Modifier.weight(0.12f), SlateTextSecondary)
+                            EconomicNumericCell(Formatters.number(item.revenue), Modifier.weight(0.17f), PrimaryBlue, FontWeight.SemiBold)
+                            EconomicNumericCell(Formatters.number(item.grossProfit), Modifier.weight(0.17f), if (item.grossProfit >= 0L) SuccessGreen else DangerRed, FontWeight.Bold)
                         }
-                        LinearProgressIndicator(
-                            progress = { (sharePct / 100f).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                            color = if (idx == 0) SuccessGreen else PrimaryBlue,
-                            trackColor = SlateSurfaceVariant
-                        )
+                    }
+                    EconomicTableFooterRow {
+                        Text("TOTAL", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = PrimaryBlue, modifier = Modifier.weight(0.40f))
+                        EconomicNumericCell(Formatters.number(sumQty.toLong()), Modifier.weight(0.14f), PrimaryBlue, FontWeight.Bold)
+                        EconomicNumericCell("100.0%", Modifier.weight(0.12f), SlateTextPrimary, FontWeight.Bold)
+                        EconomicNumericCell(Formatters.number(sumRev), Modifier.weight(0.17f), PrimaryBlue, FontWeight.Bold)
+                        EconomicNumericCell(Formatters.number(sumProfit), Modifier.weight(0.17f), if (sumProfit >= 0L) SuccessGreen else DangerRed, FontWeight.Bold)
                     }
                 }
             }
@@ -891,39 +991,62 @@ private fun PenjualanTerbesarReportView(viewModel: KasirViewModel) {
             }
         }
 
-        if (paid.isEmpty()) {
-            item {
-                Card(colors = CardDefaults.cardColors(containerColor = PureWhite), border = BorderStroke(1.dp, SlateBorder), modifier = Modifier.fillMaxWidth()) {
-                    Text("Belum ada transaksi lunas tercatat.", color = SlateTextMuted, modifier = Modifier.padding(20.dp))
+        item {
+            val topList = remember(paid) { paid.take(50) }
+            val topSum = remember(topList) { topList.sumOf { it.totalHarga } }
+            val topItemsSum = remember(topList) { topList.sumOf { trx -> trx.parseItems().sumOf { it.qty } } }
+
+            EconomicTableCard(
+                title = "Tabel Penjualan Terbesar (Top ${topList.size})",
+                subtitle = "Ketuk baris untuk melihat struk transaksi",
+                scrollableHorizontally = true,
+                minScrollTableWidth = 580.dp
+            ) {
+                EconomicTableHeaderRow {
+                    EconomicHeaderCell("#", Modifier.weight(0.08f))
+                    EconomicHeaderCell("Pelanggan / ID", Modifier.weight(0.32f))
+                    EconomicHeaderCell("Tanggal & Metode", Modifier.weight(0.28f))
+                    EconomicHeaderCell("Item", Modifier.weight(0.11f), TextAlign.End)
+                    EconomicHeaderCell("Total (Rp)", Modifier.weight(0.21f), TextAlign.End)
                 }
-            }
-        } else {
-            itemsIndexed(paid.take(50), key = { _, trx -> trx.idTransaksi }) { idx, trx ->
-                val itemsCount = trx.parseItems().sumOf { it.qty }
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = PureWhite),
-                    border = BorderStroke(1.dp, SlateBorder),
-                    modifier = Modifier.fillMaxWidth().clickable { selectedReceipt = trx }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Surface(color = if (idx < 3) WarningAmberContainer else SlateSurfaceVariant, shape = RoundedCornerShape(8.dp), modifier = Modifier.size(34.dp)) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text("#${idx + 1}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (idx < 3) WarningAmber else SlateTextPrimary)
-                                }
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Column {
-                                Text(trx.parseCustomerName().ifBlank { trx.idTransaksi }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                Text("${trx.tanggal} ${trx.waktu} • $itemsCount item • ${trx.metodeBayar}", style = MaterialTheme.typography.bodySmall, color = SlateTextSecondary)
-                            }
+                if (topList.isEmpty()) {
+                    EconomicEmptyRow("Belum ada transaksi lunas tercatat.")
+                } else {
+                    topList.forEachIndexed { idx, trx ->
+                        val itemsCount = trx.parseItems().sumOf { it.qty }
+                        EconomicTableDataRow(index = idx, onClick = { selectedReceipt = trx }) {
+                            Text(
+                                text = "${idx + 1}",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (idx < 3) WarningAmber else SlateTextSecondary,
+                                modifier = Modifier.weight(0.08f)
+                            )
+                            Text(
+                                text = trx.parseCustomerName().ifBlank { trx.idTransaksi },
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = SlateTextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(0.32f)
+                            )
+                            Text(
+                                text = "${trx.tanggal} • ${trx.metodeBayar}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = SlateTextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(0.28f)
+                            )
+                            EconomicNumericCell("$itemsCount", Modifier.weight(0.11f))
+                            EconomicNumericCell(Formatters.number(trx.totalHarga), Modifier.weight(0.21f), SuccessGreen, FontWeight.Bold)
                         }
-                        Text(Formatters.rupiah(trx.totalHarga), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = SuccessGreen)
+                    }
+                    EconomicTableFooterRow {
+                        Text("TOTAL TOP ${topList.size}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = PrimaryBlue, modifier = Modifier.weight(0.68f))
+                        EconomicNumericCell("$topItemsSum", Modifier.weight(0.11f), PrimaryBlue, FontWeight.Bold)
+                        EconomicNumericCell(Formatters.number(topSum), Modifier.weight(0.21f), SuccessGreen, FontWeight.Bold)
                     }
                 }
             }
@@ -990,31 +1113,108 @@ private fun ArusKasReportView(viewModel: KasirViewModel) {
             }
         }
 
+        val totalCashIn = remember(cashFlows) { cashFlows.filter { it.jenisTransaksi.equals("Masuk", true) }.sumOf { it.nominal } }
+        val totalCashOut = remember(cashFlows) { cashFlows.filter { it.jenisTransaksi.equals("Keluar", true) }.sumOf { it.nominal } }
+        val netManualCashFlow = totalCashIn - totalCashOut
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (cashFlows.isEmpty()) {
-                item {
-                    Card(colors = CardDefaults.cardColors(containerColor = PureWhite), border = BorderStroke(1.dp, SlateBorder), modifier = Modifier.fillMaxWidth()) {
-                        Text("Belum ada catatan arus kas masuk atau keluar.", color = SlateTextMuted, modifier = Modifier.padding(20.dp))
+            item {
+                EconomicTableCard(
+                    title = "Ringkasan Mutasi Kas",
+                    subtitle = "Rekapitulasi Arus Kas Masuk, Keluar & Saldo Akhir (Rp)"
+                ) {
+                    EconomicTableHeaderRow {
+                        EconomicHeaderCell("Pos Arus Kas", Modifier.weight(0.62f))
+                        EconomicHeaderCell("Nominal (Rp)", Modifier.weight(0.38f), TextAlign.End)
+                    }
+                    EconomicCategoryDividerRow("A. Arus Kas Masuk")
+                    EconomicTableDataRow(index = 0) {
+                        Text("Penjualan Lunas", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.62f))
+                        EconomicNumericCell(Formatters.number(salesCash), Modifier.weight(0.38f), SuccessGreen, FontWeight.SemiBold)
+                    }
+                    EconomicTableDataRow(index = 1) {
+                        Text("Kas Masuk Lain-lain", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.62f))
+                        EconomicNumericCell(Formatters.number(totalCashIn), Modifier.weight(0.38f), SuccessGreen)
+                    }
+                    EconomicCategoryDividerRow("B. Arus Kas Keluar")
+                    EconomicTableDataRow(index = 0) {
+                        Text("Pengeluaran / Kas Keluar", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.62f))
+                        EconomicNumericCell(Formatters.number(-totalCashOut), Modifier.weight(0.38f), DangerRed)
+                    }
+                    EconomicTableFooterRow {
+                        Text("SALDO KAS AKHIR", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = PrimaryBlue, modifier = Modifier.weight(0.62f))
+                        EconomicNumericCell(Formatters.number(summary.totalSaldo), Modifier.weight(0.38f), PrimaryBlue, FontWeight.Bold)
                     }
                 }
-            } else {
-                items(cashFlows, key = { it.idKas }) { kas ->
-                    val isMasuk = kas.jenisTransaksi.equals("Masuk", true)
-                    Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = PureWhite), border = BorderStroke(1.dp, SlateBorder), modifier = Modifier.fillMaxWidth()) {
-                        Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(kas.keterangan.ifBlank { "Arus Kas (${kas.jenisTransaksi})" }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                Text("${kas.tanggal} ${kas.waktu} • ${kas.metode} • ${kas.inputOleh}", style = MaterialTheme.typography.bodySmall, color = SlateTextSecondary)
+            }
+
+            item {
+                EconomicTableCard(
+                    title = "Buku Catatan Arus Kas (${cashFlows.size} Entri)",
+                    subtitle = "Rincian transaksi kas masuk dan keluar",
+                    scrollableHorizontally = true,
+                    minScrollTableWidth = 580.dp
+                ) {
+                    EconomicTableHeaderRow {
+                        EconomicHeaderCell("Tanggal & Petugas", Modifier.weight(0.24f))
+                        EconomicHeaderCell("Keterangan", Modifier.weight(0.32f))
+                        EconomicHeaderCell("Metode", Modifier.weight(0.14f))
+                        EconomicHeaderCell("Arus", Modifier.weight(0.10f))
+                        EconomicHeaderCell("Nominal (Rp)", Modifier.weight(0.20f), TextAlign.End)
+                    }
+                    if (cashFlows.isEmpty()) {
+                        EconomicEmptyRow("Belum ada catatan arus kas masuk atau keluar.")
+                    } else {
+                        cashFlows.forEachIndexed { idx, kas ->
+                            val isMasuk = kas.jenisTransaksi.equals("Masuk", true)
+                            EconomicTableDataRow(index = idx) {
+                                Text(
+                                    text = "${kas.tanggal} ${kas.waktu}\n${kas.inputOleh.ifBlank { "-" }}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = SlateTextSecondary,
+                                    maxLines = 2,
+                                    modifier = Modifier.weight(0.24f)
+                                )
+                                Text(
+                                    text = kas.keterangan.ifBlank { "Arus Kas (${kas.jenisTransaksi})" },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = SlateTextPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(0.32f)
+                                )
+                                Text(
+                                    text = kas.metode.ifBlank { "-" },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.weight(0.14f)
+                                )
+                                Text(
+                                    text = if (isMasuk) "Masuk" else "Keluar",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isMasuk) SuccessGreen else DangerRed,
+                                    modifier = Modifier.weight(0.10f)
+                                )
+                                EconomicNumericCell(
+                                    text = "${if (isMasuk) "+" else "-"}${Formatters.number(kas.nominal)}",
+                                    color = if (isMasuk) SuccessGreen else DangerRed,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(0.20f)
+                                )
                             }
-                            Text(
-                                text = "${if (isMasuk) "+ " else "- "}${Formatters.rupiah(kas.nominal)}",
-                                style = MaterialTheme.typography.titleSmall,
+                        }
+                        EconomicTableFooterRow {
+                            Text("NET ARUS KAS", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = PrimaryBlue, modifier = Modifier.weight(0.80f))
+                            EconomicNumericCell(
+                                text = "${if (netManualCashFlow >= 0L) "+" else "-"}${Formatters.number(kotlin.math.abs(netManualCashFlow))}",
+                                color = if (netManualCashFlow >= 0L) SuccessGreen else DangerRed,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isMasuk) SuccessGreen else DangerRed
+                                modifier = Modifier.weight(0.20f)
                             )
                         }
                     }
@@ -1074,61 +1274,78 @@ fun RiwayatTutupKasirContent(viewModel: KasirViewModel) {
             }
         }
 
+        val totalAuditTrx = remember(records) { records.sumOf { it.totalTransaksi } }
+        val totalModal = remember(records) { records.sumOf { it.modalAwal } }
+        val totalSistem = remember(records) { records.sumOf { it.kasSeharusnya } }
+        val totalFisik = remember(records) { records.sumOf { it.kasFisik } }
+        val totalSelisih = remember(records) { records.sumOf { it.selisih } }
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (records.isEmpty()) {
-                item {
-                    Card(colors = CardDefaults.cardColors(containerColor = PureWhite), border = BorderStroke(1.dp, SlateBorder), modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = "Belum ada riwayat tutup kasir. Tekan tombol 'Tutup Kasir' di atas untuk merekam audit shift.",
-                            color = SlateTextMuted,
-                            modifier = Modifier.padding(20.dp)
-                        )
+            item {
+                EconomicTableCard(
+                    title = "Tabel Audit Tutup Kasir (${records.size} Shift)",
+                    subtitle = "Rekonsiliasi Kas Sistem vs Kas Fisik Laci (Satuan: Rp)",
+                    scrollableHorizontally = true,
+                    minScrollTableWidth = 660.dp
+                ) {
+                    EconomicTableHeaderRow {
+                        EconomicHeaderCell("Kasir & Waktu", Modifier.weight(0.26f))
+                        EconomicHeaderCell("Trx", Modifier.weight(0.08f), TextAlign.End)
+                        EconomicHeaderCell("Modal (Rp)", Modifier.weight(0.16f), TextAlign.End)
+                        EconomicHeaderCell("Sistem (Rp)", Modifier.weight(0.17f), TextAlign.End)
+                        EconomicHeaderCell("Fisik (Rp)", Modifier.weight(0.17f), TextAlign.End)
+                        EconomicHeaderCell("Selisih (Rp)", Modifier.weight(0.16f), TextAlign.End)
                     }
-                }
-            } else {
-                items(records, key = { it.id }) { rec ->
-                    val diffColor = when {
-                        rec.selisih == 0L -> PrimaryBlue
-                        rec.selisih > 0L -> SuccessGreen
-                        else -> DangerRed
-                    }
-                    val diffBg = when {
-                        rec.selisih == 0L -> PrimaryBlueContainer
-                        rec.selisih > 0L -> SuccessGreenContainer
-                        else -> DangerRedContainer
-                    }
-                    val diffLabel = when {
-                        rec.selisih == 0L -> "Pas (Rp 0)"
-                        rec.selisih > 0L -> "Lebih +${Formatters.rupiah(rec.selisih)}"
-                        else -> "Kurang -${Formatters.rupiah(kotlin.math.abs(rec.selisih))}"
-                    }
-                    Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = PureWhite), border = BorderStroke(1.dp, SlateBorder), modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Column {
-                                    Text("${rec.kasir} • ${rec.tanggal} ${rec.waktu}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                    Text("${rec.totalTransaksi} Transaksi Lunas", style = MaterialTheme.typography.labelSmall, color = SlateTextSecondary)
+                    if (records.isEmpty()) {
+                        EconomicEmptyRow("Belum ada riwayat tutup kasir. Tekan tombol 'Tutup Kasir' di atas untuk merekam audit shift.")
+                    } else {
+                        records.forEachIndexed { idx, rec ->
+                            val diffColor = when {
+                                rec.selisih == 0L -> PrimaryBlue
+                                rec.selisih > 0L -> SuccessGreen
+                                else -> DangerRed
+                            }
+                            val diffPrefix = when {
+                                rec.selisih > 0L -> "+"
+                                rec.selisih < 0L -> "-"
+                                else -> ""
+                            }
+                            EconomicTableDataRow(index = idx) {
+                                Column(modifier = Modifier.weight(0.26f)) {
+                                    Text(rec.kasir, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${rec.tanggal} ${rec.waktu}", style = MaterialTheme.typography.labelSmall, color = SlateTextSecondary)
+                                    if (rec.catatan.isNotBlank()) {
+                                        Text(rec.catatan, style = MaterialTheme.typography.labelSmall, color = SlateTextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                 }
-                                Surface(color = diffBg, shape = RoundedCornerShape(6.dp)) {
-                                    Text(diffLabel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = diffColor, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
-                                }
+                                EconomicNumericCell("${rec.totalTransaksi}", Modifier.weight(0.08f))
+                                EconomicNumericCell(Formatters.number(rec.modalAwal), Modifier.weight(0.16f), SlateTextSecondary)
+                                EconomicNumericCell(Formatters.number(rec.kasSeharusnya), Modifier.weight(0.17f))
+                                EconomicNumericCell(Formatters.number(rec.kasFisik), Modifier.weight(0.17f), PrimaryBlue, FontWeight.SemiBold)
+                                EconomicNumericCell(
+                                    text = "$diffPrefix${Formatters.number(kotlin.math.abs(rec.selisih))}",
+                                    color = diffColor,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(0.16f)
+                                )
                             }
-                            HorizontalDivider(color = SlateBorder.copy(alpha = 0.6f))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Modal Awal: ${Formatters.rupiah(rec.modalAwal)}", style = MaterialTheme.typography.bodySmall, color = SlateTextSecondary)
-                                Text("Non-Tunai: ${Formatters.rupiah(rec.penjualanNonTunai)}", style = MaterialTheme.typography.bodySmall, color = SlateTextSecondary)
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Sistem: ${Formatters.rupiah(rec.kasSeharusnya)}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                                Text("Fisik Laci: ${Formatters.rupiah(rec.kasFisik)}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = PrimaryBlue)
-                            }
-                            if (rec.catatan.isNotBlank()) {
-                                Text("Catatan: ${rec.catatan}", style = MaterialTheme.typography.labelSmall, color = SlateTextMuted)
-                            }
+                        }
+                        EconomicTableFooterRow {
+                            Text("TOTAL AUDIT", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = PrimaryBlue, modifier = Modifier.weight(0.26f))
+                            EconomicNumericCell("$totalAuditTrx", Modifier.weight(0.08f), PrimaryBlue, FontWeight.Bold)
+                            EconomicNumericCell(Formatters.number(totalModal), Modifier.weight(0.16f), SlateTextPrimary, FontWeight.Bold)
+                            EconomicNumericCell(Formatters.number(totalSistem), Modifier.weight(0.17f), SlateTextPrimary, FontWeight.Bold)
+                            EconomicNumericCell(Formatters.number(totalFisik), Modifier.weight(0.17f), PrimaryBlue, FontWeight.Bold)
+                            EconomicNumericCell(
+                                text = "${if (totalSelisih > 0L) "+" else if (totalSelisih < 0L) "-" else ""}${Formatters.number(kotlin.math.abs(totalSelisih))}",
+                                color = if (totalSelisih == 0L) PrimaryBlue else if (totalSelisih > 0L) SuccessGreen else DangerRed,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(0.16f)
+                            )
                         }
                     }
                 }

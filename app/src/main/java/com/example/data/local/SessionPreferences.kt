@@ -64,6 +64,7 @@ class SessionPreferences(private val context: Context) {
         val SAVED_STORE_ADDRESS = stringPreferencesKey("saved_store_address")
         val SAVED_STORE_PHONE = stringPreferencesKey("saved_store_phone")
         val SAVED_STORE_NOTE = stringPreferencesKey("saved_store_note")
+        val SAVED_STORE_LOGO_URL = stringPreferencesKey("saved_store_logo_url")
         val PROFILE_SETUP_COMPLETED = booleanPreferencesKey("profile_setup_completed")
         val LAST_KEEPALIVE_PING_MS = longPreferencesKey("last_keepalive_ping_ms")
         val LAST_KEEPALIVE_SUCCESS = booleanPreferencesKey("last_keepalive_success")
@@ -208,7 +209,18 @@ class SessionPreferences(private val context: Context) {
     }.distinctUntilChanged()
 
     val savedOwnerProfileFlow: Flow<Pair<String, String>> = context.kasirDataStore.data.map { prefs ->
-        (prefs[Keys.SAVED_OWNER_NAME] ?: "") to (prefs[Keys.SAVED_OWNER_PHOTO] ?: "")
+        com.example.domain.model.sanitizeDefaultOwnerName(prefs[Keys.SAVED_OWNER_NAME] ?: "") to
+            (prefs[Keys.SAVED_OWNER_PHOTO] ?: "")
+    }.distinctUntilChanged()
+
+    val savedStoreProfileBackupFlow: Flow<StoreProfileBackup> = context.kasirDataStore.data.map { prefs ->
+        StoreProfileBackup(
+            namaWarung = prefs[Keys.SAVED_STORE_NAME] ?: "",
+            alamat = prefs[Keys.SAVED_STORE_ADDRESS] ?: "",
+            noTelepon = prefs[Keys.SAVED_STORE_PHONE] ?: "",
+            catatanStruk = prefs[Keys.SAVED_STORE_NOTE] ?: "",
+            logoUrl = prefs[Keys.SAVED_STORE_LOGO_URL] ?: ""
+        )
     }.distinctUntilChanged()
 
     val keepAliveStatusFlow: Flow<ServerKeepAliveStatus> = context.kasirDataStore.data.map { prefs ->
@@ -696,11 +708,17 @@ class SessionPreferences(private val context: Context) {
             (if (prefs[Keys.PENDING_RESET_SALDO] == true) 1 else 0)
     }
 
-    suspend fun saveOwnerProfileBackup(name: String, photoUrl: String = "") {
-        val cleanName = name.trim()
+    suspend fun saveOwnerProfileBackup(
+        name: String,
+        photoUrl: String = "",
+        clearIfBlank: Boolean = false
+    ) {
+        val cleanName = com.example.domain.model.sanitizeDefaultOwnerName(name)
         context.kasirDataStore.edit { prefs ->
-            if (cleanName.isNotBlank() && !cleanName.equals("Owner", ignoreCase = true) && !cleanName.equals("Owner Demo", ignoreCase = true)) {
+            if (cleanName.isNotBlank()) {
                 prefs[Keys.SAVED_OWNER_NAME] = cleanName
+            } else if (clearIfBlank) {
+                prefs.remove(Keys.SAVED_OWNER_NAME)
             }
             if (photoUrl.isNotBlank()) {
                 prefs[Keys.SAVED_OWNER_PHOTO] = photoUrl.trim()
@@ -710,15 +728,28 @@ class SessionPreferences(private val context: Context) {
 
     suspend fun getSavedOwnerProfileBackup(): Pair<String, String> {
         val prefs = context.kasirDataStore.data.first()
-        return (prefs[Keys.SAVED_OWNER_NAME] ?: "") to (prefs[Keys.SAVED_OWNER_PHOTO] ?: "")
+        return com.example.domain.model.sanitizeDefaultOwnerName(prefs[Keys.SAVED_OWNER_NAME] ?: "") to
+            (prefs[Keys.SAVED_OWNER_PHOTO] ?: "")
     }
 
-    suspend fun saveStoreProfileBackup(namaWarung: String, alamat: String, noTelepon: String, catatanStruk: String) {
+    suspend fun saveStoreProfileBackup(
+        namaWarung: String,
+        alamat: String,
+        noTelepon: String,
+        catatanStruk: String,
+        logoUrl: String = ""
+    ) {
         context.kasirDataStore.edit { prefs ->
             if (namaWarung.isNotBlank()) prefs[Keys.SAVED_STORE_NAME] = namaWarung.trim()
             prefs[Keys.SAVED_STORE_ADDRESS] = alamat.trim()
             prefs[Keys.SAVED_STORE_PHONE] = noTelepon.trim()
             if (catatanStruk.isNotBlank()) prefs[Keys.SAVED_STORE_NOTE] = catatanStruk.trim()
+            val cleanLogo = logoUrl.trim()
+            if (cleanLogo.isNotBlank()) {
+                prefs[Keys.SAVED_STORE_LOGO_URL] = cleanLogo
+            } else {
+                prefs.remove(Keys.SAVED_STORE_LOGO_URL)
+            }
         }
     }
 
@@ -728,7 +759,8 @@ class SessionPreferences(private val context: Context) {
             namaWarung = prefs[Keys.SAVED_STORE_NAME] ?: "",
             alamat = prefs[Keys.SAVED_STORE_ADDRESS] ?: "",
             noTelepon = prefs[Keys.SAVED_STORE_PHONE] ?: "",
-            catatanStruk = prefs[Keys.SAVED_STORE_NOTE] ?: ""
+            catatanStruk = prefs[Keys.SAVED_STORE_NOTE] ?: "",
+            logoUrl = prefs[Keys.SAVED_STORE_LOGO_URL] ?: ""
         )
     }
 
@@ -1044,5 +1076,6 @@ data class StoreProfileBackup(
     val namaWarung: String = "",
     val alamat: String = "",
     val noTelepon: String = "",
-    val catatanStruk: String = ""
+    val catatanStruk: String = "",
+    val logoUrl: String = ""
 )
